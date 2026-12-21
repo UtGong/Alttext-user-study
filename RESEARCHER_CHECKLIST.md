@@ -5,7 +5,7 @@
 - Open the study interface in a supported browser.
 - Confirm the participant ID format.
 - Confirm the combined 21-trial comprehension and 3-trial preference workflow is active.
-- Record researcher-assigned sequence group A, B, or C. The three active conditions are fixed internally.
+- Verify the group shown after entering the assigned code. P01–P04 use A, P05–P07 use B, and P08–P10 use C. Other codes require manual group selection.
 - Confirm audio output device and volume.
 - Confirm every selected image loads from its Show image button.
 - Confirm microphone input and speech-to-text support if the participant wants to speak answers.
@@ -19,7 +19,7 @@
 - Do not reveal condition names to participants.
 - Comprehension images appear in a randomized order for each participant.
 - After each image, collect mental demand and frustration ratings.
-- During preference trials, let the participant play and replay descriptions A, B, and C freely.
+- During preference trials, ask participants to play A, B and C in sequence on the first listen. Replays are unrestricted.
 - Confirm that all three descriptions were played before the participant submits a preference.
 - After each preference, ask the participant to explain the reason for their choice.
 - Do not help answer comprehension questions.
@@ -33,7 +33,7 @@
 - Export JSON.
 - Export CSV.
 - Verify the workload CSV contains one row per image with mental demand, frustration, condition, and display position.
-- Verify comprehension exports contain session/trial IDs, selected conditions, canonical `spatialExpressionCount`, description metrics, total accuracy, and intrinsic/absolute accuracy.
+- Verify comprehension exports contain session/trial IDs, selected conditions, canonical `spatialExpressionCount`, description metrics, and total accuracy. Frame and object-focus codes are unclassified pending review.
 - Verify preference exports contain A/B/C condition mappings, exact description text, metrics, selected condition or no preference, replay counts, and playback events.
 - Verify exported files are saved.
 - Clear session before the next participant.

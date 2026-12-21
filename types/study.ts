@@ -11,14 +11,14 @@ export type StudyPhase =
   | "complete";
 
 export type SequenceGroup = "A" | "B" | "C";
-export type Condition = "baseline" | "spatial" | "semantic" | "spatial2d";
+export type Condition = "baseline" | "spatial" | "spatial2d";
 export type StudyMode = "full-study";
-export type ComplexityLevel = "low" | "medium" | "high";
+export type ComplexityLevel = "low" | "medium" | "high" | "unknown";
 export type ImageSet = "set1" | "set2" | "set3" | "preference" | "pilot";
 export type StimulusRole = "comprehension" | "preference" | "reserve" | "pilot";
 export type DescriptionLabel = "A" | "B" | "C";
 export type PreferenceChoice = DescriptionLabel | "none";
-export type SpatialObjectFocus = "main" | "secondary";
+export type SpatialObjectFocus = "main" | "secondary" | "unclassified";
 
 export type ParticipantProfile = {
   participantId: string;
@@ -38,7 +38,7 @@ export type ConsentRecord = {
 
 export type SpatialQuestion = {
   id: string;
-  frameOfReference: "intrinsic" | "relative" | "absolute" | "viewer-centered" | "qualitative-relation";
+  frameOfReference: "intrinsic" | "relative" | "absolute" | "viewer-centered" | "qualitative-relation" | "unclassified";
   objectFocus?: SpatialObjectFocus;
   question: string;
   options: string[];
@@ -55,6 +55,7 @@ export type GistQuestion = {
 export type DescriptionMetric = {
   spatialExpressionCount?: number;
   kendallTau?: number;
+  wordCount?: number;
 };
 
 export type DescriptionMetrics = Partial<Record<Condition, DescriptionMetric>>;
@@ -85,13 +86,11 @@ export type Stimulus = {
   descriptions: {
     baseline: string;
     spatial: string;
-    semantic: string;
     spatial2d: string;
   };
   audio?: {
     baseline?: string;
     spatial?: string;
-    semantic?: string;
     spatial2d?: string;
   };
   targetElements: string[];
@@ -268,7 +267,7 @@ export type InterviewResponse = {
 };
 
 export type StudyState = {
-  schemaVersion: 14;
+  schemaVersion: 15;
   phase: StudyPhase;
   testMode: boolean;
   studyMode: StudyMode;
@@ -282,6 +281,7 @@ export type StudyState = {
   practiceResponse: string;
   comprehensionIndex: number;
   comprehensionOrder: string[];
+  preferencePlan: { trialId: string; conditions: Condition[] }[];
   preferenceIndex: number;
   comprehensionResponses: TrialResponse[];
   preferenceResponses: PreferenceResponse[];

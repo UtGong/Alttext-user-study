@@ -12,6 +12,7 @@ type AudioDescriptionPlayerProps = {
   mode: "sample" | "practice" | "trial" | "preference";
   label?: string;
   embedded?: boolean;
+  locked?: boolean;
   maxReplays?: number;
   onPlayed?: () => void;
   onReplay?: () => void;
@@ -26,6 +27,7 @@ export function AudioDescriptionPlayer({
   mode,
   label = "description",
   embedded = false,
+  locked = false,
   maxReplays,
   onPlayed,
   onReplay,
@@ -65,16 +67,19 @@ export function AudioDescriptionPlayer({
       isReplay
     });
 
+    let failed = false;
     speakText({
       text: description,
       speed,
       voiceURI,
       onStart: () => setStatus(`Playing ${label}.`),
       onEnd: () => {
+        if (failed) return;
         setStatus(`${label} ended.`);
         onEnded?.();
       },
       onError: (message) => {
+        failed = true;
         setErrorMessage(message);
         setStatus(`${label} could not be played.`);
       }
@@ -103,7 +108,7 @@ export function AudioDescriptionPlayer({
       {replayHelp && <p className="help-text">{replayHelp}</p>}
 
       <div className="button-row">
-        <AccessibleButton type="button" onClick={() => play(false)} disabled={playedOnce}>
+        <AccessibleButton type="button" onClick={() => play(false)} disabled={locked || playedOnce}>
           Play {label}
         </AccessibleButton>
 
@@ -111,7 +116,7 @@ export function AudioDescriptionPlayer({
           type="button"
           variant="secondary"
           onClick={() => play(true)}
-          disabled={replayDisabled}
+          disabled={locked || replayDisabled}
         >
           Replay {label}
         </AccessibleButton>

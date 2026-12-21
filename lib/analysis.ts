@@ -141,7 +141,8 @@ function enrichTrialMetrics(trial: Trial): Trial {
     currentStimuliById.get(asString(trial.imageId)) ??
     currentStimuliById.get(asString(trial.uuid)) ??
     currentStimuliById.get(asString(trial.imageFilename));
-  if (!stimulus) return trial;
+  // Older sessions may refer to a different description for the same artwork.
+  if (!stimulus || trial.descriptionText !== stimulus.descriptions[asString(trial.condition) as Condition]) return trial;
 
   const condition = asString(trial.condition);
   const conditionMetric =
@@ -473,7 +474,7 @@ function participantAnalysis(record: StudyRecord): ParticipantAnalysis {
       (trial) =>
         asNumber(trial.baselineSpatialExpressionCount) === null ||
         asNumber(trial.spatialSpatialExpressionCount) === null ||
-        asNumber(trial.spatialKendallTau) === null
+        asNumber(trial.spatialExpressionCount) === null
     )
   ) {
     flags.push("One or more trials are missing description metrics.");
@@ -524,7 +525,7 @@ export function analyzeStudyRecords(records: StudyRecord[]): StudyAnalysis {
 
   return {
     generatedAt: new Date().toISOString(),
-    planVersion: "current-schema-v14-balanced-three-condition-within-session-2026-09",
+    planVersion: "current-schema-v15-balanced-three-condition-within-session-2026-12",
     includedRecordCount: included.length,
     excludedTestRecordCount: records.length - included.length,
     participantCount: new Set(included.map(participantIdFor)).size,
@@ -561,7 +562,7 @@ export function analyzeStudyRecords(records: StudyRecord[]): StudyAnalysis {
       "Test-mode records are excluded from aggregate results.",
       "Not sure responses are counted as uncertainty and excluded from eligible spatial-accuracy denominators when the stored eligible count is unavailable.",
       "Free recall and interview responses are displayed for manual qualitative coding; the app does not invent automated semantic-gist or recall scores.",
-      "Current schema v13 fixes three active conditions within each session and uses A/B/C sequence-group counterbalancing while retaining the existing stimulus inventory.",
+      "Schema v15 uses the December final artwork sets and balanced A/B/C group rotations. Analyze earlier sessions separately.",
       "Description-metric summaries use stored spatial-expression counts, Kendall's tau, and complexity scores; missing values are backfilled only when a saved image identifier matches the current stimuli file.",
       "Legacy pilot records with additional conditions, effort ratings, or longer rankings remain readable and are labeled by their stored condition names.",
       "The dashboard provides descriptive statistics. Confirm assumptions and use participant/image-aware models or corrected paired tests in the final statistical workflow."

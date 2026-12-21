@@ -66,3 +66,29 @@ export function getDescriptionForStimulus(sequenceGroup: SequenceGroup, stimulus
   const condition = getConditionForStimulus(sequenceGroup, stimulus);
   return stimulus.descriptions[condition];
 }
+
+
+function shuffled<T>(values: T[]): T[] {
+  const result = [...values];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+// Shuffle artworks independently of a Latin square of blinded listening positions.
+export function createPreferencePlan() {
+  const order = shuffled([...STUDY_CONDITIONS]);
+  const offsets = shuffled([0, 1, 2]);
+  return shuffled(preferenceStimuli).map((stimulus, i) => ({
+    trialId: createStimulusTrialId(stimulus),
+    conditions: order.map((_, j) => order[(j + offsets[i]) % order.length])
+  }));
+}
+
+export function getPreferenceStimulus(trialId: string) {
+  const stimulus = preferenceStimuli.find(item => createStimulusTrialId(item) === trialId);
+  if (!stimulus) throw new Error("Unknown preference artwork.");
+  return stimulus;
+}

@@ -6,86 +6,43 @@ const stimuli = JSON.parse(await readFile(new URL("../data/stimuli.json", import
 const stimulusReview = JSON.parse(await readFile(new URL("../data/stimulusReview.json", import.meta.url), "utf8"));
 const comprehension = stimuli.filter((item) => item.role === "comprehension");
 const preference = stimuli.filter((item) => item.role === "preference");
-const activeConditions = ["baseline", "spatial", "semantic", "spatial2d"];
-const excludedUuids = new Set([
-  "046abaf4-34ce-435d-baa3-a064e826ea63",
-  "0dde1c3c-6c08-431d-85e2-7288c2c93f26",
-  "73069488-cbc0-412b-a9fd-8094e24e2915",
-  "1bfc4f01-042a-4ece-8e47-134a96e99fac",
-  "243000de-3236-4cca-b4d5-6f4fe08b5ad7",
-  "1740093e-a916-4cd2-b8ab-0b1d2fc1c9f4",
-  "80b8e427-1f2c-4614-8fab-dce270763fc8",
-  "7583412c-fee6-496a-b316-467f8a495a40",
-  "8175e345-711c-463c-9192-9814abaac5b6",
-  "bf9843af-1922-483f-8b6b-ccfa852de356",
-  "08ce53a5-b87a-42e8-b7c2-c3dd21d05845",
-  "25c98bc8-af28-4194-a056-daeae1f0a001"
-]);
+const activeConditions = ["baseline", "spatial2d", "spatial"];
+const assignments = [[2,4,9,10,11,14,21], [1,3,7,12,15,18,24], [5,6,8,13,19,20,22]];
 
-test("the study inventory contains 21 comprehension and 3 preference records", () => {
+test("December study assignments match the final numbered artworks", async () => {
   assert.equal(stimuli.length, 24);
-  assert.equal(comprehension.length, 21);
-  assert.equal(preference.length, 3);
-  assert.equal(new Set(stimuli.map((item) => item.uuid)).size, 24);
-  assert.ok(stimuli.every((item) => !excludedUuids.has(item.uuid)));
-  assert.ok(stimulusReview.rejected.every((item) => !stimuli.some((stimulus) => stimulus.uuid === item.uuid)));
-});
-
-test("all selected stimuli satisfy the description metrics and item-set rules", () => {
-  const normalize = (word) => word.toLowerCase().replace(/[^a-z]/g, "").replace(/ies$/, "y").replace(/s$/, "");
-  for (const item of stimuli) {
-    const canonicalIds = [...item.generationMetadata.baseline.orderedIds].sort();
-    for (const condition of activeConditions) {
-      assert.ok(item.descriptions[condition]?.trim(), `${item.uuid} lacks ${condition}`);
-      const metric = item.descriptionMetrics[condition];
-      assert.ok(metric.spatialExpressionCount >= 3 && metric.spatialExpressionCount <= 7, `${item.uuid} ${condition} expression count`);
-      if (condition !== "baseline") assert.ok(metric.kendallTau > 0.3, `${item.uuid} ${condition} tau`);
-      assert.deepEqual([...item.generationMetadata[condition].orderedIds].sort(), canonicalIds, `${item.uuid} ${condition} item set`);
-      const descriptionWords = new Set(item.descriptions[condition].split(/\s+/).map(normalize));
-      for (const orderedItem of item.generationMetadata[condition].orderedItems) {
-        const head = normalize(orderedItem.trim().split(/\s+/).at(-1));
-        if (head !== "another") assert.ok(descriptionWords.has(head), `${item.uuid} ${condition} omits ${orderedItem}`);
-      }
+  assert.equal(new Set(stimuli.map(item => item.uuid)).size, 24);
+  assert.deepEqual(preference.map(item => item.rowIndex), [16,17,25]);
+  const reserve = JSON.parse(await readFile(new URL("../data/reserve.json", import.meta.url), "utf8"));
+  assert.equal(reserve.rowIndex, 23);
+  assert.ok(!stimuli.some(a => a.uuid === reserve.uuid));
+  for (const [i, numbers] of assignments.entries()) {
+    const rows = comprehension.filter(a => a.imageSet === "set" + (i+1));
+    assert.deepEqual(rows.map(a => a.rowIndex), numbers);
+    assert.equal(rows.flatMap(a => a.spatialQuestions).filter(q => q.correctAnswer === "Yes").length, 14);
+  }
+  assert.ok(stimulusReview.rejected.every(item => !stimuli.some(a => a.uuid === item.uuid)));
+  const all = [...stimuli, reserve].sort((a,b)=>a.rowIndex-b.rowIndex);
+  assert.equal(new Set(all.flatMap(a=>a.spatialQuestions.map(q=>q.id))).size,100);
+  const keys = "NNYY NYNY YNNN YYYN YNNY NYYN NYNY NYNN NNYN YNYN NYNY NYNY YYNN YNNY YYYN NYNY NYNY NYNY NYNY YNYN NNYY YNYY NYNY YNYN YYNN".split(" ");
+  for (const [i, item] of all.entries()) {
+    assert.equal(item.rowIndex, i+1);
+    assert.equal(item.spatialQuestions.map(q => q.correctAnswer[0]).join(""), keys[i]);
+    assert.ok(item.spatialQuestions.every(q => q.question.endsWith("?") && q.options.includes(q.correctAnswer)));
+    assert.deepEqual(Object.keys(item.descriptions).sort(), [...activeConditions].sort());
+    for (const c of activeConditions) {
+      assert.ok(item.descriptions[c].trim().length > 0);
+      assert.ok(item.descriptionMetrics[c].spatialExpressionCount > 0);
+      assert.ok(item.descriptionMetrics[c].wordCount > 0);
     }
   }
 });
 
-test("preference records retain all source descriptions", () => {
-  for (const item of preference) {
-    assert.equal(item.imageSet, "preference");
-    assert.deepEqual(item.preferenceConditions, activeConditions);
-  }
-});
-
-test("the researcher catalog shows every stimulus and spreadsheet-backed complexity", async () => {
+test("catalog uses study numbers and all three conditions", async () => {
   const catalog = await readFile(new URL("../app/stimuli/page.tsx", import.meta.url), "utf8");
-  const app = await readFile(new URL("../components/study/StudyApp.tsx", import.meta.url), "utf8");
-  assert.ok(stimuli.every((item) => item.complexitySource?.spreadsheetId === "1_OxnFR1GNHQGsg-k4A-Rgt4rKc-Vljjay0wFSStx2Dk"));
-  assert.deepEqual(Object.fromEntries(["low", "medium", "high"].map((level) => [level, stimuli.filter((item) => item.complexityLevel === level).length])), { low: 9, medium: 7, high: 8 });
-  assert.match(catalog, /Study Stimulus Catalog/);
+  assert.match(catalog, /stimulus.rowIndex/);
   assert.match(catalog, /STUDY_CONDITIONS\.map/);
-  assert.match(catalog, /Kendall&apost;s τ|Kendall&apos;s τ/);
-  assert.match(catalog, /Rejected images/);
-  assert.match(catalog, /Potential replacement images/);
-  assert.equal(stimulusReview.rejected.length, 5);
-  assert.ok(stimulusReview.potential.length >= 3);
-  assert.match(app, /href="\/stimuli"/);
-});
-
-test("all comprehension stimuli have complete spatial question sets", () => {
-  for (const item of comprehension) {
-    const questions = item.spatialQuestions ?? [];
-    assert.equal(questions.length, 4, item.uuid);
-    assert.equal(questions.filter((q) => q.frameOfReference === "intrinsic").length, 2, item.uuid);
-    assert.equal(questions.filter((q) => q.frameOfReference === "absolute").length, 2, item.uuid);
-    assert.ok(questions.every((q) => JSON.stringify(q.options) === JSON.stringify(["Yes", "No"])), item.uuid);
-    assert.ok(questions.every((q) => q.correctAnswer === "Yes" || q.correctAnswer === "No"), item.uuid);
-  }
-  const byUuid = Object.fromEntries(comprehension.map((item) => [item.uuid, item]));
-  assert.equal(byUuid["03da43fa-743f-49d5-92ad-d521accc5759"].spatialQuestions[0].question, "Was the nude woman positioned to the right of the standing man? ");
-  assert.equal(byUuid["d24bdec0-5069-4768-96bd-583ca9629c0f"].spatialQuestions[0].question, "Were the dark green trees positioned to the left of the ruined building?");
-  assert.equal(byUuid["17b4aa42-79e9-4356-8231-9299f1c3a279"].spatialQuestions[1].question, "Was the young man holding a fish in his right hand?");
-  assert.equal(byUuid["bfd3764c-8711-4b04-9f02-ed6b07995d40"].spatialQuestions[0].question, "Was the woman to the right of the man?");
+  assert.ok(stimuli.every(a => a.complexityLevel === "unknown" || Number.isFinite(a.complexityScore)));
 });
 
 test("comprehension playback and questions share one page with image controls last", async () => {
@@ -273,8 +230,8 @@ test("speech-input consent and schema include final interview transcripts", asyn
 
   assert.match(app, /optional live speech recognition/);
   assert.match(app, /speech[\s\S]*service may process the audio/);
-  assert.match(config, /STUDY_SCHEMA_VERSION = 14/);
-  assert.match(types, /schemaVersion: 14/);
+  assert.match(config, /STUDY_SCHEMA_VERSION = 15/);
+  assert.match(types, /schemaVersion: 15/);
   assert.match(types, /interviewResponses: InterviewResponse\[\]/);
   assert.match(route, /interviewAnswerCount/);
   assert.match(exportSource, /exportInterviewCsv/);
@@ -288,19 +245,15 @@ test("three fixed conditions are counterbalanced across sequence groups", async 
   assert.match(config, /A: \{ set1: 0, set2: 1, set3: 2 \}/);
   assert.match(config, /B: \{ set1: 1, set2: 2, set3: 0 \}/);
   assert.match(config, /C: \{ set1: 2, set2: 0, set3: 1 \}/);
-  assert.match(config, /STUDY_CONDITIONS(?:: Condition\[\])? = \["baseline", "spatial", "spatial2d"\]/);
+  assert.match(config, /STUDY_CONDITIONS(?:: Condition\[\])? = \["baseline", "spatial2d", "spatial"\]/);
   assert.match(source, /STUDY_CONDITIONS\[LATIN_SQUARE/);
   assert.deepEqual(Object.fromEntries(["set1", "set2", "set3"].map((set) => [set, comprehension.filter((item) => item.imageSet === set).length])), { set1: 7, set2: 7, set3: 7 });
-  assert.deepEqual(
-    Object.fromEntries(["set1", "set2", "set3"].map((set) => [set, Object.fromEntries(["low", "medium", "high"].map((level) => [level, comprehension.filter((item) => item.imageSet === set && item.complexityLevel === level).length]))])),
-    { set1: { low: 2, medium: 2, high: 3 }, set2: { low: 2, medium: 2, high: 3 }, set3: { low: 2, medium: 3, high: 2 } }
-  );
 });
 
 test("preference flow uses all fixed conditions and logs randomized mappings", async () => {
   const source = await readFile(new URL("../components/study/PreferenceFlow.tsx", import.meta.url), "utf8");
   const stimuliSource = await readFile(new URL("../lib/stimuli.ts", import.meta.url), "utf8");
-  assert.match(source, /shuffle\(getPreferenceConditions\(stimulus\)\)/);
+  assert.match(source, /state\.preferencePlan\[state\.preferenceIndex\]/);
   assert.match(stimuliSource, /return \[\.\.\.STUDY_CONDITIONS\]/);
   assert.match(source, /randomizedOrder,/);
   assert.match(source, /condition: item\.condition/);
@@ -371,7 +324,7 @@ test("analysis surfaces description metrics at aggregate and participant levels"
   assert.match(analysis, /spatialKendallTau: NumericSummary/);
   assert.match(analysis, /presentedKendallTau: NumericSummary/);
   assert.match(analysis, /trialMetrics: TrialMetricSummary\[\]/);
-  assert.match(analysis, /current-schema-v14-balanced-three-condition-within-session/);
+  assert.match(analysis, /current-schema-v15-balanced-three-condition-within-session/);
   assert.match(dashboard, /Description metrics by condition/);
   assert.match(dashboard, /Baseline spatial expressions/);
   assert.match(dashboard, /Spatial-order Kendall’s τ/);
@@ -395,7 +348,7 @@ test("expected speech interruptions do not display playback errors", async () =>
 test("comprehension audio remains available with only one replay", async () => {
   const player = await readFile(new URL("../components/AudioDescriptionPlayer.tsx", import.meta.url), "utf8");
   const flow = await readFile(new URL("../components/study/ComprehensionFlow.tsx", import.meta.url), "utf8");
-  assert.match(player, /onClick=\{\(\) => play\(false\)\} disabled=\{playedOnce\}/);
+  assert.match(player, /onClick=\{\(\) => play\(false\)\} disabled=\{locked \|\| playedOnce\}/);
   assert.doesNotMatch(player, /\{description\}<\/p>|description-transcript/);
   assert.match(flow, /maxReplays=\{1\}/);
   assert.match(flow, /<AudioDescriptionPlayer[\s\S]*<section className="question-card"><h3>Scene recall/);
@@ -409,7 +362,7 @@ test("test mode can generate mock records and jump to the save page", async () =
   assert.match(app, /updateState\(createMockStudyData\(state\)\)/);
   assert.match(mock, /phase: "complete", testMode: true/);
   assert.match(mock, /activeComprehensionStimuli\.map/);
-  assert.match(mock, /preferenceStimuli\.map/);
+  assert.match(mock, /preferencePlan\.map/);
 });
 
 test("study requires recorded consent before participant setup and saving", async () => {

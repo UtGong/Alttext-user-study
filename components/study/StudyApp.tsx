@@ -11,11 +11,13 @@ import { ComprehensionFlow } from "@/components/study/ComprehensionFlow";
 import { PreferenceFlow } from "@/components/study/PreferenceFlow";
 import {
   AUDIO_SPEED_OPTIONS,
+  assignedGroup,
+  STUDY_CONDITIONS,
   CONSENT_VERSION,
   STORAGE_KEY,
   STUDY_SCHEMA_VERSION
 } from "@/lib/config";
-import { createRandomizedComprehensionOrder, mainComprehensionStimuli, preferenceStimuli } from "@/lib/stimuli";
+import { createPreferencePlan, createRandomizedComprehensionOrder, mainComprehensionStimuli, preferenceStimuli } from "@/lib/stimuli";
 import { saveResultToFirebase } from "@/lib/saveResult";
 import { createMockStudyData } from "@/lib/mockStudyData";
 import { ParticipantProfile, SequenceGroup, StudyState } from "@/types/study";
@@ -46,13 +48,14 @@ const initial: StudyState = {
     version: CONSENT_VERSION
   },
   participant,
-  selectedConditions: ["baseline", "spatial", "spatial2d"],
+  selectedConditions: [...STUDY_CONDITIONS],
   selectedAudioSpeed: 1,
   selectedVoiceURI: "",
   practiceQuestion: "Please describe the scene in your own words.",
   practiceResponse: "",
   comprehensionIndex: 0,
   comprehensionOrder: [],
+  preferencePlan: [],
   preferenceIndex: 0,
   comprehensionResponses: [],
   preferenceResponses: [],
@@ -397,6 +400,7 @@ function Setup({
   updateState: (patch: Partial<StudyState>) => void;
 }) {
   const currentParticipant = state.participant;
+  const group = assignedGroup(currentParticipant.participantId);
   const change = (patch: Partial<ParticipantProfile>) => {
     updateState({
       participant: {
@@ -423,10 +427,13 @@ function Setup({
           rows={2}
           required
           value={currentParticipant.participantId}
-          onChange={(participantId) => change({ participantId })}
+          onChange={(participantId) => change({ participantId, sequenceGroup: assignedGroup(participantId) ?? currentParticipant.sequenceGroup })}
         />
       </div>
 
+      {group ? (
+        <p role="status">Assigned sequence group {group}</p>
+      ) : (
       <RadioGroup
         legend="Researcher sequence group"
         name="sequenceGroup"
@@ -442,8 +449,9 @@ function Setup({
         audioSpeed={state.selectedAudioSpeed}
         voiceURI={state.selectedVoiceURI}
       />
+      )}
 
-      <AccessibleButton type="submit">
+      <AccessibleButton type="submit" disabled={!currentParticipant.participantId.trim()}>
         Continue to audio setup
       </AccessibleButton>
 
@@ -546,6 +554,7 @@ function Practice({
               comprehensionOrder: createRandomizedComprehensionOrder(),
               comprehensionResponses: [],
               preferenceIndex: 0,
+              preferencePlan: createPreferencePlan(),
               preferenceResponses: []
             });
           }}

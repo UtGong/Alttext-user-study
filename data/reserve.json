@@ -1,0 +1,79 @@
+{
+  "rowIndex": 23,
+  "uuid": "bf6c7c73-82e8-4ef7-8ac8-71920c8eb2b9",
+  "imageFilename": "sample_bf6c7c73-82e8-4ef7-8ac8-71920c8eb2b9.png",
+  "role": "reserve",
+  "imageSet": "reserve",
+  "descriptions": {
+    "baseline": "A young woman in cream white sits twisting in the foreground, holding a pale pink umbrella. Behind her, a wide shimmering blue waterway stretches across the scene, with cream white town buildings beyond it.",
+    "spatial2d": "A low town stretches across the middle distance near the horizon, with soft roofs and a small tower rising slightly left of center. To the right of the town, a pale pink umbrella opens above the riverside, its light canopy standing out against the muted sky and buildings. Just to the left of the umbrella, cream white buildings cluster together with dark roofs and small window marks, tucked along the waterfront. Below them, a wide shimmering blue waterway spans the lower half of the scene, reflecting pale sky tones and the blurred shapes of boats and banks. In the foreground near the center-right, a young woman sits twisting her body, wearing a light dress, her dark hair and turned posture silhouetted against the water and the harbor behind her.",
+    "spatial": "A young woman sits in the foreground, her body twisting slightly as she wears a pale dress. Above and around her is a pale pink umbrella, its soft shape blending into the bright sky. Beyond her, a wide shimmering blue waterway stretches across the lower scene, reflecting muted light and separating the foreground from the distant shore. Along that far shore stand cream-white buildings with loose, sunlit brushstrokes. Together with a small tower and clustered rooftops, they form a quiet town in the background."
+  },
+  "descriptionMetrics": {
+    "baseline": {
+      "spatialExpressionCount": 4,
+      "wordCount": 34,
+      "kendallTau": -1.0
+    },
+    "spatial2d": {
+      "spatialExpressionCount": 14,
+      "wordCount": 130,
+      "kendallTau": 0.9486832980505137
+    },
+    "spatial": {
+      "spatialExpressionCount": 10,
+      "wordCount": 85,
+      "kendallTau": 0.9486832980505137
+    }
+  },
+  "targetElements": [
+    "cream white buildings",
+    "pale pink umbrella",
+    "town",
+    "wide shimmering blue seems waterway",
+    "young sits twists wears woman"
+  ],
+  "spatialQuestions": [
+    {
+      "id": "final_23_q1",
+      "frameOfReference": "unclassified",
+      "question": "Was the town positioned in front of the waterway?",
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "correctAnswer": "No"
+    },
+    {
+      "id": "final_23_q2",
+      "frameOfReference": "unclassified",
+      "question": "Was the town positioned farther from the viewer than the young woman?",
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "correctAnswer": "Yes"
+    },
+    {
+      "id": "final_23_q3",
+      "frameOfReference": "unclassified",
+      "question": "Was the young woman positioned in the distant background?",
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "correctAnswer": "No"
+    },
+    {
+      "id": "final_23_q4",
+      "frameOfReference": "unclassified",
+      "question": "Was the waterway positioned behind the woman?",
+      "options": [
+        "Yes",
+        "No"
+      ],
+      "correctAnswer": "Yes"
+    }
+  ],
+  "complexityLevel": "unknown"
+}

@@ -60,7 +60,7 @@ export function ComprehensionFlow({ state, updateState }: Props) {
     const answers: SpatialAnswer[] = questions.map((q) => {
       const answer = spatialAnswers[q.id] ?? "";
       const isUncertain = answer === "Not sure";
-      return { questionId: q.id, frameOfReference: q.frameOfReference, objectFocus: q.objectFocus ?? "main", question: q.question, answer, correctAnswer: q.correctAnswer ?? null, isCorrect: q.correctAnswer && !isUncertain ? answer === q.correctAnswer : null, isUncertain, requiresManualCoding: Boolean(q.requiresManualCoding) };
+      return { questionId: q.id, frameOfReference: q.frameOfReference, objectFocus: q.objectFocus ?? "unclassified", question: q.question, answer, correctAnswer: q.correctAnswer ?? null, isCorrect: q.correctAnswer && !isUncertain ? answer === q.correctAnswer : null, isUncertain, requiresManualCoding: Boolean(q.requiresManualCoding) };
     });
     const accuracy = calculateSpatialAccuracy(answers);
     const next = state.comprehensionIndex + 1;

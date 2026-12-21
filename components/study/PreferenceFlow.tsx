@@ -8,9 +8,8 @@ import { QuestionAudioButton } from "@/components/QuestionAudioButton";
 import { RadioGroup } from "@/components/RadioGroup";
 import { SpeechAnswerInput } from "@/components/SpeechAnswerInput";
 import { StimulusImageToggle } from "@/components/StimulusImageToggle";
-import { createStimulusTrialId, getPreferenceConditions, preferenceStimuli } from "@/lib/stimuli";
+import { createStimulusTrialId, getPreferenceStimulus, preferenceStimuli } from "@/lib/stimuli";
 import {
-  Condition,
   DescriptionLabel,
   PreferenceChoice,
   PreferencePlaybackEvent,
@@ -24,26 +23,16 @@ type Props = {
   updateState: (patch: Partial<StudyState>) => void;
 };
 
-function shuffle(conditions: Condition[]) {
-  const copy = [...conditions];
-
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-
-  return copy;
-}
-
 const rankingQuestion = "Which description communicates the spatial arrangement more clearly?";
 const explanationQuestion = "What made the spatial arrangement clearer, or why did you have no preference?";
 
 export function PreferenceFlow({ state, updateState }: Props) {
-  const stimulus = preferenceStimuli[state.preferenceIndex];
+  const plan = state.preferencePlan[state.preferenceIndex];
+  const stimulus = getPreferenceStimulus(plan.trialId);
 
   const randomizedOrder = useMemo(
     () =>
-      shuffle(getPreferenceConditions(stimulus)).map((condition, index) => ({
+      plan.conditions.map((condition, index) => ({
         label: ["A", "B", "C"][index] as DescriptionLabel,
         displayPosition: index + 1,
         condition,
@@ -51,7 +40,7 @@ export function PreferenceFlow({ state, updateState }: Props) {
         spatialExpressionCount: stimulus.descriptionMetrics?.[condition]?.spatialExpressionCount ?? null,
         kendallTau: stimulus.descriptionMetrics?.[condition]?.kendallTau ?? null
       })),
-    [stimulus]
+    [stimulus, plan]
   );
 
   const [playbackEvents, setPlaybackEvents] = useState<PreferencePlaybackEvent[]>([]);
@@ -62,9 +51,9 @@ export function PreferenceFlow({ state, updateState }: Props) {
   const [explanation, setExplanation] = useState("");
 
   const complete = Boolean(choice) && (choice === "none" || Boolean(secondChoice));
-  const playedLabels = new Set(playbackEvents.map((event) => event.label));
+  const [completed, setCompleted] = useState<DescriptionLabel[]>([]);
   const allDescriptionsPlayed = ["A", "B", "C"].every((label) =>
-    playedLabels.has(label as DescriptionLabel)
+    completed.includes(label as DescriptionLabel)
   );
 
   function submit(event: FormEvent) {
@@ -144,8 +133,7 @@ export function PreferenceFlow({ state, updateState }: Props) {
         imageUrl={stimulus.imageUrl}
       />
       <p>
-        Listen to all three descriptions. You may play them in any order and replay them as
-        needed, then provide your feedback.
+        Listen to A, B, and C in order. You can replay each description as needed.
       </p>
 
       {state.testMode && (
@@ -167,6 +155,8 @@ export function PreferenceFlow({ state, updateState }: Props) {
             mode="preference"
             label={`Description ${item.label}`}
             embedded
+            locked={!state.testMode && !randomizedOrder.slice(0, item.displayPosition - 1).every(previous => completed.includes(previous.label))}
+            onEnded={() => setCompleted(current => current.includes(item.label) ? current : [...current, item.label])}
             onReplay={() =>
               setReplayCounts((current) => ({
                 ...current,

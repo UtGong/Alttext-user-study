@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     const resultToSave = {
       ...body,
       participantId,
-      schemaVersion: 14,
+      schemaVersion: body.schemaVersion ?? null,
       comprehensionOrder: Array.isArray(body?.comprehensionOrder)
         ? body.comprehensionOrder
         : [],
@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
       },
       serverSubmittedAt: submittedAt,
       createdAt: FieldValue.serverTimestamp(),
-      appVersion: "blv-user-study-nextjs-v12"
+      appVersion: "blv-user-study-nextjs-v15"
     };
 
     await db.collection(collectionName).doc(documentId).set(resultToSave);

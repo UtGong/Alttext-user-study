@@ -1,10 +1,11 @@
 import { calculateSpatialAccuracy } from "@/lib/scoring";
 import {
   createStimulusTrialId,
-  getComprehensionStimuli,
   getConditionForStimulus,
-  getPreferenceConditions,
-  preferenceStimuli
+  createPreferencePlan,
+  getPreferenceStimulus,
+  createRandomizedComprehensionOrder,
+  getComprehensionStimulus
 } from "@/lib/stimuli";
 import { DescriptionLabel, LikertResponse, StudyState } from "@/types/study";
 
@@ -24,14 +25,15 @@ export function createMockStudyData(state: StudyState): Partial<StudyState> {
     screenReader: state.participant.screenReader || "test-data",
     imageDescriptionExperience: state.participant.imageDescriptionExperience || "test-data"
   };
-  const activeComprehensionStimuli = getComprehensionStimuli();
+  const comprehensionOrder = createRandomizedComprehensionOrder();
+  const activeComprehensionStimuli = comprehensionOrder.map((_, i) => getComprehensionStimulus(comprehensionOrder, i));
 
   const comprehensionResponses = activeComprehensionStimuli.map((stimulus, index) => {
     const condition = getConditionForStimulus(participant.sequenceGroup, stimulus);
     const spatialAnswers = (stimulus.spatialQuestions ?? []).map((question) => ({
       questionId: question.id,
       frameOfReference: question.frameOfReference,
-      objectFocus: question.objectFocus ?? "main" as const,
+      objectFocus: question.objectFocus ?? "unclassified" as const,
       question: question.question,
       answer: question.correctAnswer ?? question.options[0] ?? "",
       correctAnswer: question.correctAnswer ?? null,
@@ -73,9 +75,9 @@ export function createMockStudyData(state: StudyState): Partial<StudyState> {
     };
   });
 
-  const preferenceResponses = preferenceStimuli.map((stimulus, index) => {
-    const conditions = getPreferenceConditions(stimulus);
-    const orderedConditions = index % 2 === 0 ? conditions : [...conditions].reverse();
+  const preferencePlan = createPreferencePlan();
+  const preferenceResponses = preferencePlan.map(({trialId, conditions: orderedConditions}, index) => {
+    const stimulus = getPreferenceStimulus(trialId);
     const randomizedOrder = orderedConditions.map((condition, position) => ({
       label: labels[position], displayPosition: position + 1, condition,
       descriptionText: stimulus.descriptions[condition],
@@ -124,7 +126,7 @@ export function createMockStudyData(state: StudyState): Partial<StudyState> {
     phase: "complete", testMode: true, studyMode, sessionId, participant,
     practiceQuestion: "Please describe the scene in your own words.",
     practiceResponse: "Mock practice response.",
-    comprehensionOrder: activeComprehensionStimuli.map(createStimulusTrialId),
+    comprehensionOrder, preferencePlan,
     comprehensionIndex: activeComprehensionStimuli.length, comprehensionResponses,
     preferenceIndex: preferenceResponses.length, preferenceResponses, interviewResponses
   };

@@ -5,7 +5,6 @@ export const AUDIO_SPEED_OPTIONS = [0.75, 1, 1.25, 1.5, 1.75, 2];
 export const CONDITION_LABELS: Record<Condition, string> = {
   baseline: "No order",
   spatial: "Spatial (Depth)",
-  semantic: "Semantic order",
   spatial2d: "Spatial (2D)"
 };
 
@@ -17,8 +16,17 @@ export const LATIN_SQUARE: Record<SequenceGroup, Record<ComprehensionSet, 0 | 1 
   C: { set1: 2, set2: 0, set3: 1 }
 };
 
-export const STUDY_CONDITIONS: Condition[] = ["baseline", "spatial", "spatial2d"];
+export const STUDY_CONDITIONS: Condition[] = ["baseline", "spatial2d", "spatial"];
 
-export const STORAGE_KEY = "blv-user-study-state-v3";
-export const STUDY_SCHEMA_VERSION = 14 as const;
+export const STORAGE_KEY = "blv-user-study-state-final-v15";
+export const STUDY_SCHEMA_VERSION = 15 as const;
 export const CONSENT_VERSION = "2026-08-12";
+
+
+// Preserve manual assignment for additional participants and researcher test IDs.
+export function assignedGroup(id: string): SequenceGroup | undefined {
+  const code = /^P(0?[1-9]|10)$/i.exec(id.trim());
+  if (!code) return undefined;
+  const number = Number(code[1]);
+  return number <= 4 ? "A" : number <= 7 ? "B" : "C";
+}

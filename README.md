@@ -83,22 +83,9 @@ Stimuli are stored in:
 data/stimuli.json
 ```
 
-Each stimulus includes:
+The December final set uses the artwork number from the study document as `rowIndex` and the permanent image UUID as the image ID. The active file has 21 comprehension and three preference artworks. Artwork 23 is stored separately in `data/reserve.json` and never enters the session. Each artwork has three descriptions and four keyed questions. Only comprehension trials present and score questions.
 
-- row index
-- image UUID
-- complexity level
-- image set
-- no-order and spatial-depth descriptions used by the interface
-- target elements
-- spatial questions
-- optional description metrics
-- generation provenance, ordered items, ordered IDs, and condition-specific metrics
-
-The file contains 21 active comprehension records and 3 disjoint preference records. Rejected
-images and unused alternatives are documented in `data/stimulusReview.json`. Every active record has
-all four source descriptions, although Semantic is not active in the current study. Records are addressed by a
-composite trial ID built from role, image set, and UUID.
+The final document supplies the text and spatial expression counts. Kendall’s τ is retained only for exact generation matches. Complexity scores require a matching UUID and target item set. The revised questions have no approved frame or object-focus coding, so those fields are marked unclassified. Use overall spatial accuracy until those labels are reviewed. The old question import script targets an earlier draft and should not be used to regenerate this release.
 
 The interface currently uses browser text-to-speech for the descriptions. When real audio files are available, add audio file paths to the `audio` object for each condition and update `AudioDescriptionPlayer` to use native audio playback instead of `speechSynthesis`.
 
@@ -110,9 +97,19 @@ Open-ended answer fields also offer optional browser speech recognition. Startin
 
 ## Per-session condition assignment
 
-The setup page assigns sequence group A, B, or C. The groups rotate No Order, Spatial (Depth), and
-Spatial (2D) across image sets. All three conditions occur in every session. Four preference trials
-present all three descriptions with randomized A/B/C labels without revealing condition names.
+Assign participant codes randomly before enrollment. Enter a code in setup to select its group automatically. Other participant IDs use the manual group selector.
+
+| Group | Participant codes | Set 1 | Set 2 | Set 3 |
+| --- | --- | --- | --- | --- |
+| A | P01–P04 | No Order | Spatial 2D | Spatial Depth |
+| B | P05–P07 | Spatial 2D | Spatial Depth | No Order |
+| C | P08–P10 | Spatial Depth | No Order | Spatial 2D |
+
+- Set 1 includes 02, 04, 09, 10, 11, 14 and 21.
+- Set 2 includes 01, 03, 07, 12, 15, 18 and 24.
+- Set 3 includes 05, 06, 08, 13, 19, 20 and 22.
+
+Each set has 14 Yes and 14 No keys. Each participant receives 21 shuffled trials with one description per artwork and seven trials per condition. Artwork order for preference trials 16, 17 and 25 is randomized separately. Each condition occupies each listening position once. Both schedules persist on refresh. Version 15 uses a separate browser storage key. Finish older sessions in their original version before switching.
 
 ## Audio behavior
 
@@ -140,14 +137,14 @@ During real trials:
 - Every spatial question includes Yes, No, and Not sure. Not sure is stored as uncertain and is excluded from accuracy scoring.
 - Experience ratings separately measure overall scene clarity, spatial-relationship confidence, and content comprehension.
 - Mental demand and frustration are collected after each image for condition-by-condition comparison.
-- In preference trials, descriptions A, B, and C can be replayed without a limit. All three must be played before a preference is saved.
+- In preference trials, the first listens follow A, B, C. Replays are unlimited. All three must be played before a preference is saved.
 - Preference responses rank the three descriptions, with No preference available for the primary choice.
 - The preference explanation is required and stored with playback events and replay counts.
 
 ## Data storage
 
 The full study state is autosaved in the browser and submitted to Firestore at completion.
-Version 14 records identify the combined workflow and include the balanced three-condition assignment,
+Version 15 records identify the combined workflow and include the balanced three-condition assignment,
 session and composite trial IDs, exact presented text, description metrics, ordered playback
 events, overall and intrinsic/absolute accuracy, response timing, workload responses, and complete
 preference mappings. Each comprehension trial records `spatialExpressionCount` as the canonical count for
@@ -183,8 +180,8 @@ The UI avoids drag-and-drop, hover-only interaction, hidden custom widgets, and 
 Before running a real study, manually verify:
 
 1. Spatial questions are correct for each image.
-2. The 21 comprehension stimuli are final and have four validated descriptions each.
-3. The 3 preference stimuli and their four available source conditions are final.
+2. The 21 comprehension stimuli are final and have three validated descriptions each.
+3. The 3 preference stimuli and their three available source conditions are final.
 4. The text-to-speech voice is acceptable, or replace TTS with recorded audio files.
 5. Exported JSON/CSV contains the fields needed for analysis.
 6. The interface has been tested with keyboard only and at least one screen reader.
