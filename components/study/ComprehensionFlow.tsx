@@ -74,6 +74,7 @@ export function ComprehensionFlow({ state, updateState }: Props) {
         pilotIndex: stimulus.pilotIndex ?? null, condition, descriptionText,
         baselineSpatialExpressionCount, spatialSpatialExpressionCount, spatialKendallTau,
         spatialExpressionCount, presentedKendallTau,
+        presentedWordCount: stimulus.descriptionMetrics?.[condition]?.wordCount ?? null,
         replayCount: Math.max(0, playEvents.length - 1), replayed: playEvents.length > 1,
         audioPlayEvents: playEvents, startedAt, audioStartedAt, audioEndedAt, submittedAt,
         responseTimeMs: Date.parse(submittedAt) - Date.parse(startedAt),

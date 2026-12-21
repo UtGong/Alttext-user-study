@@ -179,7 +179,7 @@ test("all participant answers are retained in the Firestore payload and exports"
 
   assert.match(save, /body: JSON\.stringify\(state\)/);
   assert.match(route, /const resultToSave = \{[\s\S]*\.\.\.body/);
-  assert.match(route, /\.set\(resultToSave\)/);
+  assert.match(route, /transaction\.create\(reference, resultToSave\)/);
   assert.match(flow, /freeRecall,[\s\S]*spatialAnswers: answers/);
   assert.match(flow, /participantId:[\s\S]*sessionId:[\s\S]*trialId/);
   assert.match(flow, /role:[\s\S]*pilotIndex:[\s\S]*condition/);

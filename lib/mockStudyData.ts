@@ -61,6 +61,7 @@ export function createMockStudyData(state: StudyState): Partial<StudyState> {
       spatialKendallTau: stimulus.descriptionMetrics?.spatial?.kendallTau ?? null,
       spatialExpressionCount: stimulus.descriptionMetrics?.[condition]?.spatialExpressionCount ?? null,
       presentedKendallTau: stimulus.descriptionMetrics?.[condition]?.kendallTau ?? null,
+      presentedWordCount: stimulus.descriptionMetrics?.[condition]?.wordCount ?? null,
       replayCount: 0, replayed: false, audioPlayEvents: [], startedAt: now,
       submittedAt: now, responseTimeMs: 0,
       freeRecallQuestion: "Describe the scene in your own words. Mention what you remember, including the people or objects present, and how they were arranged in relation to each other.",
@@ -84,7 +85,8 @@ export function createMockStudyData(state: StudyState): Partial<StudyState> {
       label: labels[position], displayPosition: position + 1, condition,
       descriptionText: stimulus.descriptions[condition],
       spatialExpressionCount: stimulus.descriptionMetrics?.[condition]?.spatialExpressionCount ?? null,
-      kendallTau: stimulus.descriptionMetrics?.[condition]?.kendallTau ?? null
+      kendallTau: stimulus.descriptionMetrics?.[condition]?.kendallTau ?? null,
+      wordCount: stimulus.descriptionMetrics?.[condition]?.wordCount ?? null
     }));
     const preferredCondition = randomizedOrder[0].condition;
 

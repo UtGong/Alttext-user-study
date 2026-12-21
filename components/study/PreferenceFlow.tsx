@@ -38,7 +38,8 @@ export function PreferenceFlow({ state, updateState }: Props) {
         condition,
         descriptionText: stimulus.descriptions[condition],
         spatialExpressionCount: stimulus.descriptionMetrics?.[condition]?.spatialExpressionCount ?? null,
-        kendallTau: stimulus.descriptionMetrics?.[condition]?.kendallTau ?? null
+        kendallTau: stimulus.descriptionMetrics?.[condition]?.kendallTau ?? null,
+        wordCount: stimulus.descriptionMetrics?.[condition]?.wordCount ?? null
       })),
     [stimulus, plan]
   );

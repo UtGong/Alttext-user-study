@@ -1,4 +1,5 @@
 import { StudyState } from "@/types/study";
+import { buildResultAssignment } from "@/lib/resultAssignment";
 
 function downloadFile(filename: string, content: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -43,7 +44,7 @@ export function exportJson(state: StudyState) {
 
   downloadFile(
     `blv-study-full-export-${timestamp}.json`,
-    JSON.stringify(state, null, 2),
+    JSON.stringify({ ...state, storageVersion: 2, assignment: buildResultAssignment(state) }, null, 2),
     "application/json"
   );
 }
@@ -56,6 +57,7 @@ export function exportComprehensionCsv(state: StudyState) {
     "sessionId",
     "trialId",
     "studyMode",
+    "testMode",
     "sequenceGroup",
     "selectedConditions",
     "selectedAudioSpeed",
@@ -76,6 +78,7 @@ export function exportComprehensionCsv(state: StudyState) {
     "spatialKendallTau",
     "spatialExpressionCount",
     "presentedKendallTau",
+    "presentedWordCount",
     "replayCount",
     "startedAt",
     "audioStartedAt",
@@ -116,6 +119,7 @@ export function exportComprehensionCsv(state: StudyState) {
     sessionId: response.sessionId,
     trialId: response.trialId,
     studyMode: response.studyMode,
+    testMode: response.testMode,
     sequenceGroup: response.sequenceGroup,
     selectedConditions: response.selectedConditions,
     selectedAudioSpeed: response.selectedAudioSpeed,
@@ -136,6 +140,7 @@ export function exportComprehensionCsv(state: StudyState) {
     spatialKendallTau: response.spatialKendallTau,
     spatialExpressionCount: response.spatialExpressionCount,
     presentedKendallTau: response.presentedKendallTau,
+    presentedWordCount: response.presentedWordCount,
     replayCount: response.replayCount,
     startedAt: response.startedAt,
     audioStartedAt: response.audioStartedAt,
@@ -186,6 +191,7 @@ export function exportWorkloadCsv(state: StudyState) {
     "sessionId",
     "trialId",
     "studyMode",
+    "testMode",
     "sequenceGroup",
     "selectedConditions",
     "selectedAudioSpeed",
@@ -211,6 +217,7 @@ export function exportWorkloadCsv(state: StudyState) {
     sessionId: response.sessionId,
     trialId: response.trialId,
     studyMode: response.studyMode,
+    testMode: response.testMode,
     sequenceGroup: response.sequenceGroup,
     selectedConditions: response.selectedConditions,
     selectedAudioSpeed: response.selectedAudioSpeed,
@@ -246,6 +253,7 @@ export function exportPreferenceCsv(state: StudyState) {
     "sessionId",
     "trialId",
     "studyMode",
+    "testMode",
     "sequenceGroup",
     "selectedConditions",
     "selectedAudioSpeed",
@@ -264,14 +272,17 @@ export function exportPreferenceCsv(state: StudyState) {
     "descriptionAText",
     "descriptionASpatialExpressionCount",
     "descriptionAKendallTau",
+    "descriptionAWordCount",
     "descriptionBCondition",
     "descriptionBText",
     "descriptionBSpatialExpressionCount",
     "descriptionBKendallTau",
+    "descriptionBWordCount",
     "descriptionCCondition",
     "descriptionCText",
     "descriptionCSpatialExpressionCount",
     "descriptionCKendallTau",
+    "descriptionCWordCount",
     "baselineSpatialExpressionCount",
     "spatialSpatialExpressionCount",
     "spatialKendallTau",
@@ -301,6 +312,7 @@ export function exportPreferenceCsv(state: StudyState) {
       sessionId: response.sessionId,
       trialId: response.trialId,
       studyMode: response.studyMode,
+    testMode: response.testMode,
       sequenceGroup: response.sequenceGroup,
       selectedConditions: response.selectedConditions,
       selectedAudioSpeed: response.selectedAudioSpeed,
@@ -319,14 +331,17 @@ export function exportPreferenceCsv(state: StudyState) {
       descriptionAText: descriptionA?.descriptionText,
       descriptionASpatialExpressionCount: descriptionA?.spatialExpressionCount,
       descriptionAKendallTau: descriptionA?.kendallTau,
+      descriptionAWordCount: descriptionA?.wordCount,
       descriptionBCondition: descriptionB?.condition,
       descriptionBText: descriptionB?.descriptionText,
       descriptionBSpatialExpressionCount: descriptionB?.spatialExpressionCount,
       descriptionBKendallTau: descriptionB?.kendallTau,
+      descriptionBWordCount: descriptionB?.wordCount,
       descriptionCCondition: descriptionC?.condition,
       descriptionCText: descriptionC?.descriptionText,
       descriptionCSpatialExpressionCount: descriptionC?.spatialExpressionCount,
       descriptionCKendallTau: descriptionC?.kendallTau,
+      descriptionCWordCount: descriptionC?.wordCount,
       baselineSpatialExpressionCount: response.baselineSpatialExpressionCount,
       spatialSpatialExpressionCount: response.spatialSpatialExpressionCount,
       spatialKendallTau: response.spatialKendallTau,
@@ -358,6 +373,8 @@ export function exportInterviewCsv(state: StudyState) {
   const timestamp = timestampForFilename();
   const headers = [
     "participantId",
+    "sessionId",
+    "testMode",
     "sequenceGroup",
     "selectedConditions",
     "questionId",
@@ -368,6 +385,8 @@ export function exportInterviewCsv(state: StudyState) {
 
   const rows = state.interviewResponses.map((response) => ({
     participantId: state.participant.participantId,
+    sessionId: state.sessionId,
+    testMode: state.testMode,
     sequenceGroup: state.participant.sequenceGroup,
     selectedConditions: state.selectedConditions,
     questionId: response.questionId,

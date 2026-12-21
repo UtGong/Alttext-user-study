@@ -456,7 +456,10 @@ function participantAnalysis(record: StudyRecord): ParticipantAnalysis {
     participantId,
     trial: enrichTrialMetrics(trial)
   }));
-  const flags: string[] = [];
+  const assignment = asObject(record.assignment);
+  const flags: string[] = Array.isArray(assignment.issues)
+    ? assignment.issues.filter((issue): issue is string => typeof issue === "string")
+    : [];
   const trials = entries.map((entry) => entry.trial);
 
   if (trials.length === 0) flags.push("No comprehension trials recorded.");

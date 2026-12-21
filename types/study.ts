@@ -168,6 +168,7 @@ export type TrialResponse = {
   spatialKendallTau: number | null;
   spatialExpressionCount: number | null;
   presentedKendallTau: number | null;
+  presentedWordCount?: number | null;
   replayCount: number;
   replayed: boolean;
   audioPlayEvents: OrderedAudioPlayEvent[];
@@ -240,6 +241,7 @@ export type PreferenceResponse = {
     descriptionText: string;
     spatialExpressionCount: number | null;
     kendallTau: number | null;
+    wordCount?: number | null;
   }[];
   baselineSpatialExpressionCount: number | null;
   spatialSpatialExpressionCount: number | null;

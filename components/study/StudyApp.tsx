@@ -20,6 +20,7 @@ import {
 } from "@/lib/config";
 import { createPreferencePlan, createRandomizedComprehensionOrder, mainComprehensionStimuli, preferenceStimuli } from "@/lib/stimuli";
 import { saveResultToFirebase } from "@/lib/saveResult";
+import { exportJson } from "@/lib/export";
 import { createMockStudyData } from "@/lib/mockStudyData";
 import { ParticipantProfile, SequenceGroup, StudyState } from "@/types/study";
 
@@ -82,24 +83,19 @@ const consentPlaybackText = [
 
 export function StudyApp() {
   const [state, setState] = useState<StudyState>(initial);
+  const [hydrated, setHydrated] = useState(false);
+  const [storageWarning, setStorageWarning] = useState(false);
 
   const updateState = (patch: Partial<StudyState>) => {
     setState((current) => ({ ...current, ...patch }));
   };
 
   useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-
-    if (!raw) return;
-
     try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
       const saved = JSON.parse(raw) as Partial<StudyState>;
-
-      if (saved.schemaVersion !== STUDY_SCHEMA_VERSION) {
-        localStorage.removeItem(STORAGE_KEY);
-        return;
-      }
-
+      if (saved.schemaVersion !== STUDY_SCHEMA_VERSION) return;
       const restoredPhase =
         saved.phase === "consent" || saved.phase === "declined" ? "welcome" : saved.phase;
       setState({
@@ -107,19 +103,26 @@ export function StudyApp() {
         ...saved,
         phase: restoredPhase ?? "welcome",
         schemaVersion: STUDY_SCHEMA_VERSION,
-        comprehensionOrder:
-          saved.comprehensionOrder?.length
-            ? saved.comprehensionOrder
-            : createRandomizedComprehensionOrder(saved.participant?.participantId ?? "")
+        comprehensionOrder: saved.comprehensionOrder?.length
+          ? saved.comprehensionOrder
+          : createRandomizedComprehensionOrder(saved.participant?.participantId ?? "")
       });
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      setStorageWarning(true);
+    } finally {
+      setHydrated(true);
     }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state]);
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      setStorageWarning(false);
+    } catch {
+      setStorageWarning(true);
+    }
+  }, [state, hydrated]);
 
   useEffect(() => {
     window.requestAnimationFrame(() => {
@@ -130,7 +133,7 @@ export function StudyApp() {
   }, [state.phase, state.comprehensionIndex, state.preferenceIndex]);
 
   const reset = () => {
-    localStorage.removeItem(STORAGE_KEY);
+    try { localStorage.removeItem(STORAGE_KEY); } catch { setStorageWarning(true); }
     setState({
       ...initial,
       consent: { ...initial.consent },
@@ -139,7 +142,7 @@ export function StudyApp() {
   };
 
   const decline = () => {
-    localStorage.removeItem(STORAGE_KEY);
+    try { localStorage.removeItem(STORAGE_KEY); } catch { setStorageWarning(true); }
     setState({
       ...initial,
       phase: "declined",
@@ -150,6 +153,9 @@ export function StudyApp() {
 
   return (
     <main id="main-content" className="container">
+      {storageWarning && (
+        <p className="warning" role="alert">Browser session storage is unavailable. Keep this page open and tell the researcher.</p>
+      )}
       {state.testMode && (
         <p className="warning" role="status">
           TEST MODE ACTIVE. Saved records are marked testMode: true.
@@ -659,15 +665,22 @@ function Complete({
   reset: () => void;
 }) {
   const [status, setStatus] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   const save = async () => {
+    if (saving || saved) return;
+    setSaving(true);
     setStatus("Saving...");
 
     try {
       const result = await saveResultToFirebase(state);
+      setSaved(true);
       setStatus(`Saved as ${result.documentId}.`);
     } catch (error) {
       setStatus(error instanceof Error ? error.message : "Save failed.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -684,8 +697,15 @@ function Complete({
       <p>Study task: {mainComprehensionStimuli.length} comprehension trials and {preferenceStimuli.length} preference trials</p>
       <p>Session ID: {state.sessionId}</p>
       <div className="button-row">
-        <AccessibleButton onClick={save}>Save result</AccessibleButton>
-        <AccessibleButton variant="danger" onClick={reset}>
+        <AccessibleButton onClick={save} disabled={saving || saved}>
+          {saving ? "Saving…" : saved ? "Result saved" : "Save result"}
+        </AccessibleButton>
+        <AccessibleButton variant="secondary" onClick={() => exportJson(state)}>
+          Download JSON backup
+        </AccessibleButton>
+        <AccessibleButton variant="danger" disabled={saving} onClick={() => {
+          if (saved || window.confirm("This session has not been confirmed saved. Clear the local session anyway?")) reset();
+        }}>
           Clear session and restart
         </AccessibleButton>
       </div>

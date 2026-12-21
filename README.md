@@ -160,7 +160,9 @@ During real trials:
 
 ## Data storage
 
-The full study state is autosaved in the browser and submitted to Firestore at completion.
+The full study state is autosaved in the browser and submitted to Firestore when the researcher clicks Save result on the completion page. The current collection and browser storage key are unchanged.
+New records use `storageVersion: 2`. They include the `assignment` snapshot with participant number, group, planned artwork numbers and conditions in order, planned A/B/C preference mappings, observed trial order and first playback events, and schedule validation flags. Any mismatch is retained for researcher review. The original responses and full presented descriptions remain unchanged. Word counts are saved alongside spatial-expression counts and tau for newly completed trials.
+Saving is idempotent per session: repeated submission of the same data returns the original receipt. A changed submission for an already saved session is rejected rather than overwriting existing responses. Older timestamp-based records are still readable. If a save fails, retry or download the JSON backup on the completion page before clearing the browser session. Keep backups with the approved study data.
 Version 15 records identify the combined workflow and include the balanced three-condition assignment,
 session and composite trial IDs, exact presented text, description metrics, ordered playback
 events, overall and intrinsic/absolute accuracy, response timing, workload responses, and complete

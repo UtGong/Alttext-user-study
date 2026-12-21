@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { FieldValue } from "firebase-admin/firestore";
 import { getFirebaseDatabase, getStudyResultsCollectionName } from "@/lib/firebaseAdmin";
 
+import { buildResultAssignment } from "@/lib/resultAssignment";
+import { hashState, resultDocumentId } from "@/lib/resultStorage";
+import { participantCode } from "@/lib/config";
+import type { StudyState } from "@/types/study";
+
 export const runtime = "nodejs";
 
 function sanitizeId(value: string) {
@@ -27,21 +32,40 @@ export async function POST(request: NextRequest) {
     }
 
     const rawParticipantId = body?.participant?.participantId;
+    const sessionId = body?.sessionId;
+    if (
+      typeof rawParticipantId !== "string" || !rawParticipantId.trim() ||
+      typeof sessionId !== "string" || !sessionId.trim() || sessionId.length > 160 ||
+      typeof body?.testMode !== "boolean" || body.phase !== "complete" ||
+      !["A", "B", "C"].includes(body?.participant?.sequenceGroup) ||
+      ![body.comprehensionOrder, body.preferencePlan, body.comprehensionResponses,
+        body.preferenceResponses, body.interviewResponses].every(Array.isArray)
+    ) {
+      return NextResponse.json(
+        { ok: false, error: "A completed study session with participant ID and trial data is required." },
+        { status: 400 }
+      );
+    }
 
-    const participantId =
-      typeof rawParticipantId === "string" && rawParticipantId.trim().length > 0
-        ? sanitizeId(rawParticipantId)
-        : "unknown_participant";
-
+    const code = participantCode(rawParticipantId);
+    if (!body.testMode && !code) {
+      return NextResponse.json({ ok: false, error: "Enter an assigned participant number (1–10)." }, { status: 400 });
+    }
+    const participantId = code ?? sanitizeId(rawParticipantId);
     const db = getFirebaseDatabase();
-
     const collectionName = getStudyResultsCollectionName();
+    const collection = db.collection(collectionName);
     const submittedAt = new Date().toISOString();
-    const documentId = `${participantId}_${submittedAt.replace(/[:.]/g, "-")}`;
+    const documentId = resultDocumentId(participantId, sessionId, body.testMode);
+    const stateHash = hashState(body);
+    const assignment = buildResultAssignment(body as StudyState);
 
     const resultToSave = {
       ...body,
       participantId,
+      storageVersion: 2,
+      stateHash,
+      assignment,
       schemaVersion: body.schemaVersion ?? null,
       comprehensionOrder: Array.isArray(body?.comprehensionOrder)
         ? body.comprehensionOrder
@@ -84,17 +108,42 @@ export async function POST(request: NextRequest) {
       },
       serverSubmittedAt: submittedAt,
       createdAt: FieldValue.serverTimestamp(),
-      appVersion: "blv-user-study-nextjs-v15"
+      appVersion: "blv-user-study-nextjs-v15-storage-v2"
     };
 
-    await db.collection(collectionName).doc(documentId).set(resultToSave);
+    // A retry or a repeated Save click for the same session must not create a
+    // second result. Check old timestamp-based records too, without deleting them.
+    const receipt = await db.runTransaction(async transaction => {
+      const reference = collection.doc(documentId);
+      const existing = await transaction.get(reference);
+      const prior = existing.exists ? [existing] :
+        (await transaction.get(collection.where("sessionId", "==", sessionId))).docs
+          .filter(doc => doc.get("participantId") === participantId && doc.get("testMode") === body.testMode);
 
+      if (prior.length) {
+        const match = prior.find(doc => {
+          if (doc.get("stateHash")) return doc.get("stateHash") === stateHash;
+          const savedState = Object.fromEntries(Object.keys(body).map(key => [key, doc.get(key)]));
+          return hashState(savedState) === stateHash;
+        });
+        if (!match) return null;
+        return { documentId: match.id, savedAt: match.get("serverSubmittedAt") ?? submittedAt, alreadySaved: true };
+      }
+
+      transaction.create(reference, resultToSave);
+      return { documentId, savedAt: submittedAt, alreadySaved: false };
+    });
+    if (!receipt) {
+      return NextResponse.json(
+        { ok: false, error: "A different result already exists for this session. Download a backup and contact the researcher before restarting." },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({
       ok: true,
       participantId,
-      documentId,
       collection: collectionName,
-      savedAt: submittedAt
+      ...receipt
     });
   } catch (error) {
     console.error("Failed to save result to Firebase:", error);
@@ -102,10 +151,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          error instanceof Error
-            ? error.message
-            : "Failed to save result to Firebase."
+        error: "Failed to save result to Firebase. Retry or download a JSON backup."
       },
       { status: 500 }
     );

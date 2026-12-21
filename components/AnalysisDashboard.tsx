@@ -357,7 +357,10 @@ export function AnalysisDashboard() {
       (typeof record.participantId === "string" && record.participantId) ||
       (typeof participant?.participantId === "string" && participant.participantId) ||
       `Record ${index + 1}`;
-    return `${participantId}${record.testMode === true ? " (test mode)" : ""}`;
+    const session = typeof record.sessionId === "string" ? record.sessionId.slice(-8) : "";
+    const submitted = typeof record.serverSubmittedAt === "string" ? record.serverSubmittedAt : "";
+    return [participantId + (record.testMode === true ? " (test mode)" : ""),
+      session ? "Session " + session : "", submitted].filter(Boolean).join(" · ");
   };
 
   return (

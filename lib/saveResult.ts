@@ -6,6 +6,7 @@ export type SaveResultResponse = {
   documentId?: string;
   collection?: string;
   savedAt?: string;
+  alreadySaved?: boolean;
   error?: string;
 };
 

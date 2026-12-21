@@ -30,12 +30,13 @@
 ## After the study
 
 - Complete final interview notes.
-- Export JSON.
-- Export CSV.
+- Click Save result on the completion page and verify the saved record ID. Repeated saves of the same session do not create new records.
+- Download the JSON backup if saving fails. Store any backup with approved study data.
+- Check the saved assignment snapshot against the participant schedule and review any data quality flags.
 - Verify the workload CSV contains one row per image with mental demand, frustration, condition, and display position.
 - Verify comprehension exports contain session/trial IDs, selected conditions, canonical `spatialExpressionCount`, description metrics, and total accuracy. Frame and object-focus codes are unclassified pending review.
 - Verify preference exports contain A/B/C condition mappings, exact description text, metrics, selected condition or no preference, replay counts, and playback events.
-- Verify exported files are saved.
+- Verify the Firestore receipt or the local backup before clearing the session.
 - Clear session before the next participant.
 
 ## Accessibility QA before deployment
