@@ -12,6 +12,7 @@ import { PreferenceFlow } from "@/components/study/PreferenceFlow";
 import {
   AUDIO_SPEED_OPTIONS,
   assignedGroup,
+  participantCode,
   STUDY_CONDITIONS,
   CONSENT_VERSION,
   STORAGE_KEY,
@@ -109,7 +110,7 @@ export function StudyApp() {
         comprehensionOrder:
           saved.comprehensionOrder?.length
             ? saved.comprehensionOrder
-            : createRandomizedComprehensionOrder()
+            : createRandomizedComprehensionOrder(saved.participant?.participantId ?? "")
       });
     } catch {
       localStorage.removeItem(STORAGE_KEY);
@@ -400,7 +401,9 @@ function Setup({
   updateState: (patch: Partial<StudyState>) => void;
 }) {
   const currentParticipant = state.participant;
+  const code = participantCode(currentParticipant.participantId);
   const group = assignedGroup(currentParticipant.participantId);
+  const valid = Boolean(code || (state.testMode && currentParticipant.participantId.trim()));
   const change = (patch: Partial<ParticipantProfile>) => {
     updateState({
       participant: {
@@ -415,16 +418,25 @@ function Setup({
       className="panel"
       onSubmit={(event) => {
         event.preventDefault();
-        updateState({ phase: "audio-settings" });
+        if (!valid) return;
+        updateState({
+          phase: "audio-settings",
+          participant: {
+            ...currentParticipant,
+            participantId: code ?? currentParticipant.participantId.trim(),
+            sequenceGroup: group ?? currentParticipant.sequenceGroup
+          }
+        });
       }}
     >
       <h2>Study Setup</h2>
 
       <div className="field-label">
-        <label htmlFor="participant-id">Participant ID</label>
+        <label htmlFor="participant-id">{state.testMode ? "Participant number or test ID" : "Participant number (1–10)"}</label>
         <SpeechAnswerInput
           id="participant-id"
-          rows={2}
+          rows={1}
+          inputMode={state.testMode ? "text" : "numeric"}
           required
           value={currentParticipant.participantId}
           onChange={(participantId) => change({ participantId, sequenceGroup: assignedGroup(participantId) ?? currentParticipant.sequenceGroup })}
@@ -432,8 +444,8 @@ function Setup({
       </div>
 
       {group ? (
-        <p role="status">Assigned sequence group {group}</p>
-      ) : (
+        <p role="status">{code} · Assigned sequence group {group}</p>
+      ) : state.testMode ? (
       <RadioGroup
         legend="Researcher sequence group"
         name="sequenceGroup"
@@ -449,9 +461,11 @@ function Setup({
         audioSpeed={state.selectedAudioSpeed}
         voiceURI={state.selectedVoiceURI}
       />
-      )}
+      ) : currentParticipant.participantId.trim() ? (
+        <p role="alert">Enter a number from 1 to 10, for example 5 or P05.</p>
+      ) : null}
 
-      <AccessibleButton type="submit" disabled={!currentParticipant.participantId.trim()}>
+      <AccessibleButton type="submit" disabled={!valid}>
         Continue to audio setup
       </AccessibleButton>
 
@@ -551,10 +565,10 @@ function Practice({
               phase: "comprehension",
               practiceResponse: practiceResponse.trim(),
               comprehensionIndex: 0,
-              comprehensionOrder: createRandomizedComprehensionOrder(),
+              comprehensionOrder: createRandomizedComprehensionOrder(state.participant.participantId),
               comprehensionResponses: [],
               preferenceIndex: 0,
-              preferencePlan: createPreferencePlan(),
+              preferencePlan: createPreferencePlan(state.participant.participantId),
               preferenceResponses: []
             });
           }}

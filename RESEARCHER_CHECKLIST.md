@@ -3,9 +3,9 @@
 ## Before each participant
 
 - Open the study interface in a supported browser.
-- Confirm the participant ID format.
+- Enter the assigned participant number (1–10). Record which numbers have been used.
 - Confirm the combined 21-trial comprehension and 3-trial preference workflow is active.
-- Verify the group shown after entering the assigned code. P01–P04 use A, P05–P07 use B, and P08–P10 use C. Other codes require manual group selection.
+- Verify the group shown after entering the assigned code. P01–P04 use A, P05–P07 use B, and P08–P10 use C. The number also selects both artwork orders and each preference listening order. See the README for the researcher schedule.
 - Confirm audio output device and volume.
 - Confirm every selected image loads from its Show image button.
 - Confirm microphone input and speech-to-text support if the participant wants to speak answers.

@@ -97,7 +97,7 @@ Open-ended answer fields also offer optional browser speech recognition. Startin
 
 ## Per-session condition assignment
 
-Assign participant codes randomly before enrollment. Enter a code in setup to select its group automatically. Other participant IDs use the manual group selector.
+Randomly allocate one unused number from 1 through 10 to each participant. Enter just the number at setup. For example, 5, 05 and P05 all save as P05 and load the same schedule. The manual group selector is available only for custom test IDs. Reusing a number starts the same schedule, so track enrollment separately.
 
 | Group | Participant codes | Set 1 | Set 2 | Set 3 |
 | --- | --- | --- | --- | --- |
@@ -109,7 +109,24 @@ Assign participant codes randomly before enrollment. Enter a code in setup to se
 - Set 2 includes 01, 03, 07, 12, 15, 18 and 24.
 - Set 3 includes 05, 06, 08, 13, 19, 20 and 22.
 
-Each set has 14 Yes and 14 No keys. Each participant receives 21 shuffled trials with one description per artwork and seven trials per condition. Artwork order for preference trials 16, 17 and 25 is randomized separately. Each condition occupies each listening position once. Both schedules persist on refresh. Version 15 uses a separate browser storage key. Finish older sessions in their original version before switching.
+Each set has 14 Yes and 14 No keys. Each participant receives 21 shuffled trials with one description per artwork and seven trials per condition. Artwork and listening orders are preassigned in `data/participantSchedules.json`. Each condition occupies each listening position once for every participant. Across all ten numbers each preference artwork occurs in each trial slot three or four times, and each condition occupies each listening position three or four times per artwork. Both schedules persist on refresh. Version 15 uses a separate browser storage key. Finish older sessions in their original version before switching.
+
+## Preference schedule for researchers
+
+Each entry shows the artwork number followed by the conditions for the first listen to A, B and C in order. N means No Order, 2 means Spatial 2D and D means Spatial Depth. Keep this reference hidden during participant sessions.
+
+| ID | Group | Trial 1 | Trial 2 | Trial 3 |
+| --- | --- | --- | --- | --- |
+| P01 | A | 16 (D → 2 → N) | 25 (N → D → 2) | 17 (2 → N → D) |
+| P02 | A | 16 (D → N → 2) | 17 (2 → D → N) | 25 (N → 2 → D) |
+| P03 | A | 25 (2 → D → N) | 16 (N → 2 → D) | 17 (D → N → 2) |
+| P04 | A | 17 (N → 2 → D) | 25 (D → N → 2) | 16 (2 → D → N) |
+| P05 | B | 25 (N → 2 → D) | 17 (2 → D → N) | 16 (D → N → 2) |
+| P06 | B | 16 (2 → D → N) | 25 (D → N → 2) | 17 (N → 2 → D) |
+| P07 | B | 17 (D → N → 2) | 16 (N → 2 → D) | 25 (2 → D → N) |
+| P08 | C | 17 (N → D → 2) | 25 (2 → N → D) | 16 (D → 2 → N) |
+| P09 | C | 16 (2 → N → D) | 17 (D → 2 → N) | 25 (N → D → 2) |
+| P10 | C | 25 (D → 2 → N) | 16 (N → D → 2) | 17 (2 → N → D) |
 
 ## Audio behavior
 
@@ -133,7 +150,7 @@ During real trials:
 
 ## Updated study procedure
 
-- Comprehension image order is randomized once per participant and persisted so a resumed session keeps the same order.
+- Comprehension order is pre-randomized by participant number. Sessions already underway retain the schedule saved in the browser.
 - Every spatial question includes Yes, No, and Not sure. Not sure is stored as uncertain and is excluded from accuracy scoring.
 - Experience ratings separately measure overall scene clarity, spatial-relationship confidence, and content comprehension.
 - Mental demand and frustration are collected after each image for condition-by-condition comparison.

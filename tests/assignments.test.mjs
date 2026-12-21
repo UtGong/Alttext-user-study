@@ -53,3 +53,48 @@ test("all ten participants receive balanced comprehension and preference trials"
   assert.deepEqual(exposures,{baseline:70,spatial2d:70,spatial:70});
   assert.equal(assignedGroup("TEST_QA"), undefined);
 });
+
+const { participantCode } = loadStudyModule("@/lib/config");
+const { createPreferencePlan, createRandomizedComprehensionOrder, getPreferenceStimulus } = loadStudyModule("@/lib/stimuli");
+
+test("numbers, padded numbers and codes reproduce the same schedule", () => {
+  for (let i = 1; i <= 10; i++) {
+    const code = "P" + String(i).padStart(2, "0");
+    for (const raw of [String(i), code.slice(1), code, " p" + i + " "]) {
+      assert.equal(participantCode(raw), code);
+      assert.equal(assignedGroup(raw), "AAAABBBCCC"[i-1]);
+      assert.deepEqual(createRandomizedComprehensionOrder(raw), createRandomizedComprehensionOrder(code));
+      assert.deepEqual(createPreferencePlan(raw), createPreferencePlan(code));
+    }
+  }
+  for (const invalid of ["", "0", "00", "P00", "11", "-1", "1.5", "A", "P01x"]) {
+    assert.equal(participantCode(invalid), undefined);
+    assert.equal(assignedGroup(invalid), undefined);
+  }
+});
+
+test("trial order and preference positions are balanced over all ten schedules", () => {
+  const records = Array.from({length:10}, (_,i) =>
+    createMockStudyData({participant:{participantId:String(i+1),sequenceGroup:"A"},selectedConditions:STUDY_CONDITIONS,studyMode:"full-study"}));
+  const balanced = values => {
+    assert.equal(new Set(values).size, 3);
+    const counts = [...new Set(values)].map(x => values.filter(y => y === x).length);
+    assert.deepEqual(counts.sort(), [3,3,4]);
+  };
+  for (let i=0; i<21; i++) {
+    const trials = records.map(r => r.comprehensionResponses[i]);
+    assert.equal(new Set(trials.map(t => t.uuid)).size, 10);
+    balanced(trials.map(t => t.condition));
+  }
+  for (let i=0; i<3; i++) {
+    balanced(records.map(r => getPreferenceStimulus(r.preferencePlan[i].trialId).rowIndex));
+    for (let position=0; position<3; position++) {
+      balanced(records.map(r => r.preferencePlan[i].conditions[position]));
+    }
+  }
+  for (const artwork of [16,17,25]) {
+    const orders = records.map(r => r.preferenceResponses.find(t=>t.rowIndex===artwork).randomizedOrder);
+    assert.equal(new Set(orders.map(order => order.map(o => o.condition).join(","))).size, 6);
+    for (let j=0; j<3; j++) balanced(orders.map(order => order[j].condition));
+  }
+});

@@ -1,3 +1,4 @@
+import { assignedGroup, participantCode } from "@/lib/config";
 import { calculateSpatialAccuracy } from "@/lib/scoring";
 import {
   createStimulusTrialId,
@@ -17,15 +18,16 @@ export function createMockStudyData(state: StudyState): Partial<StudyState> {
   const studyMode = state.studyMode;
   const now = new Date().toISOString();
   const sessionId = state.sessionId || `mock-session-${Date.now()}`;
-  const participantId = state.participant.participantId.trim() || `TEST_${Date.now()}`;
+  const participantId = participantCode(state.participant.participantId) ?? (state.participant.participantId.trim() || `TEST_${Date.now()}`);
   const participant = {
     ...state.participant,
     participantId,
+    sequenceGroup: assignedGroup(participantId) ?? state.participant.sequenceGroup,
     visionBackground: state.participant.visionBackground || "test-data",
     screenReader: state.participant.screenReader || "test-data",
     imageDescriptionExperience: state.participant.imageDescriptionExperience || "test-data"
   };
-  const comprehensionOrder = createRandomizedComprehensionOrder();
+  const comprehensionOrder = createRandomizedComprehensionOrder(participantId);
   const activeComprehensionStimuli = comprehensionOrder.map((_, i) => getComprehensionStimulus(comprehensionOrder, i));
 
   const comprehensionResponses = activeComprehensionStimuli.map((stimulus, index) => {
@@ -75,7 +77,7 @@ export function createMockStudyData(state: StudyState): Partial<StudyState> {
     };
   });
 
-  const preferencePlan = createPreferencePlan();
+  const preferencePlan = createPreferencePlan(participantId);
   const preferenceResponses = preferencePlan.map(({trialId, conditions: orderedConditions}, index) => {
     const stimulus = getPreferenceStimulus(trialId);
     const randomizedOrder = orderedConditions.map((condition, position) => ({

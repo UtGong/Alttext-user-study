@@ -1,5 +1,6 @@
 import rawStimuli from "@/data/stimuli.json";
-import { LATIN_SQUARE, STUDY_CONDITIONS } from "@/lib/config";
+import participantSchedules from "@/data/participantSchedules.json";
+import { LATIN_SQUARE, participantCode, STUDY_CONDITIONS } from "@/lib/config";
 import { Condition, ImageSet, SequenceGroup, Stimulus } from "@/types/study";
 
 export const stimuli = rawStimuli as Stimulus[];
@@ -20,7 +21,16 @@ export function getComprehensionStimuli(): Stimulus[] {
   return mainComprehensionStimuli;
 }
 
-export function createRandomizedComprehensionOrder(): string[] {
+// Numbered participants use a pre-randomized schedule. Test IDs can still shuffle freely.
+export function createRandomizedComprehensionOrder(participantId: string): string[] {
+  const code = participantCode(participantId);
+  if (code) {
+    return participantSchedules[code].comprehension.map(number => {
+      const stimulus = mainComprehensionStimuli.find(item => item.rowIndex === number);
+      if (!stimulus) throw new Error("Unknown comprehension artwork " + number);
+      return createStimulusTrialId(stimulus);
+    });
+  }
   const order = getComprehensionStimuli().map(createStimulusTrialId);
 
   for (let index = order.length - 1; index > 0; index -= 1) {
@@ -78,7 +88,18 @@ function shuffled<T>(values: T[]): T[] {
 }
 
 // Shuffle artworks independently of a Latin square of blinded listening positions.
-export function createPreferencePlan() {
+export function createPreferencePlan(participantId: string) {
+  const code = participantCode(participantId);
+  if (code) {
+    return participantSchedules[code].preference.map(({ artwork, conditions }) => {
+      const stimulus = preferenceStimuli.find(item => item.rowIndex === artwork);
+      if (!stimulus || conditions.length !== STUDY_CONDITIONS.length ||
+          !STUDY_CONDITIONS.every(condition => conditions.includes(condition))) {
+        throw new Error("Invalid preference schedule for " + code);
+      }
+      return { trialId: createStimulusTrialId(stimulus), conditions: [...conditions] as Condition[] };
+    });
+  }
   const order = shuffled([...STUDY_CONDITIONS]);
   const offsets = shuffled([0, 1, 2]);
   return shuffled(preferenceStimuli).map((stimulus, i) => ({

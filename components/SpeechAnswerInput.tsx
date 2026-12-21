@@ -14,6 +14,7 @@ type SpeechAnswerInputProps = {
   value: string;
   onChange: (value: string) => void;
   rows?: number;
+  inputMode?: "numeric" | "text";
   required?: boolean;
 };
 
@@ -42,6 +43,7 @@ export function SpeechAnswerInput({
   value,
   onChange,
   rows = 5,
+  inputMode,
   required = false
 }: SpeechAnswerInputProps) {
   const [supported, setSupported] = useState<boolean | null>(null);
@@ -205,6 +207,7 @@ export function SpeechAnswerInput({
         id={id}
         required={required}
         rows={rows}
+        inputMode={inputMode}
         value={value}
         onChange={changeText}
         aria-describedby={`${helpId} ${statusId}`}
