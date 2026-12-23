@@ -112,10 +112,16 @@ export type Ratings = {
   contentComprehension: LikertResponse | null;
 };
 
+export type AudioPlaybackOutcome = "completed" | "interrupted" | "failed" | "unconfirmed";
+export type AudioCompletionSource = "browser" | "timer-fallback" | "researcher-confirmed";
+
 export type AudioPlayEvent = {
   playedAt: string;
   playNumber: number;
   isReplay: boolean;
+  outcome?: AudioPlaybackOutcome;
+  settledAt?: string;
+  completionSource?: AudioCompletionSource;
 };
 
 export type OrderedAudioPlayEvent = AudioPlayEvent & {

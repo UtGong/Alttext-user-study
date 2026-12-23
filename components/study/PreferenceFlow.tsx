@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
+import { stopSpeech } from "@/lib/audio";
 import { AccessibleButton } from "@/components/AccessibleButton";
 import { AudioDescriptionPlayer } from "@/components/AudioDescriptionPlayer";
 import { ProgressIndicator } from "@/components/ProgressIndicator";
@@ -51,7 +52,7 @@ export function PreferenceFlow({ state, updateState }: Props) {
   const [startedAt] = useState(new Date().toISOString());
   const [explanation, setExplanation] = useState("");
 
-  const complete = Boolean(choice) && (choice === "none" || Boolean(secondChoice));
+  const complete = Boolean(choice) && (choice === "none" || Boolean(secondChoice)) && Boolean(explanation.trim());
   const [completed, setCompleted] = useState<DescriptionLabel[]>([]);
   const allDescriptionsPlayed = ["A", "B", "C"].every((label) =>
     completed.includes(label as DescriptionLabel)
@@ -62,6 +63,7 @@ export function PreferenceFlow({ state, updateState }: Props) {
 
     if (!state.testMode && (!allDescriptionsPlayed || !complete)) return;
 
+    stopSpeech();
     const submittedAt = new Date().toISOString();
     const preferenceChoice: PreferenceChoice = choice || "none";
     const remainingLabel = (["A", "B", "C"] as DescriptionLabel[]).find(
@@ -96,7 +98,7 @@ export function PreferenceFlow({ state, updateState }: Props) {
       baselineSpatialExpressionCount: stimulus.descriptionMetrics?.baseline?.spatialExpressionCount ?? null,
       spatialSpatialExpressionCount: stimulus.descriptionMetrics?.spatial?.spatialExpressionCount ?? null,
       spatialKendallTau: stimulus.descriptionMetrics?.spatial?.kendallTau ?? null,
-      playbackEvents,
+      playbackEvents: playbackEvents.map(event => event.outcome ? event : { ...event, outcome: "interrupted", settledAt: submittedAt }),
       replayCounts,
       preferenceChoice,
       preferenceResponse: preferenceChoice === "none" ? "No preference" : `Description ${preferenceChoice}`,
@@ -178,6 +180,11 @@ export function PreferenceFlow({ state, updateState }: Props) {
                 }
               ])
             }
+            onPlaybackSettled={(event) => setPlaybackEvents(current => current.map(attempt =>
+              attempt.label === item.label && attempt.playNumber === event.playNumber
+                ? { ...attempt, ...event }
+                : attempt
+            ))}
           />
         </section>
       ))}
@@ -248,6 +255,17 @@ export function PreferenceFlow({ state, updateState }: Props) {
         </div>
       </section>
 
+      {!state.testMode && (!allDescriptionsPlayed || !complete) && (
+        <div className="help-text" role="status" aria-live="polite">
+          <p>Before you can save your preference, complete:</p>
+          <ul>
+            {!allDescriptionsPlayed && <li>Listen to all three descriptions or ask the researcher to confirm listening.</li>}
+            {!choice && <li>Choose a preferred description or No preference.</li>}
+            {choice && choice !== "none" && !secondChoice && <li>Choose a second description.</li>}
+            {!explanation.trim() && <li>Reason for preference.</li>}
+          </ul>
+        </div>
+      )}
       <AccessibleButton
         type="submit"
         disabled={!state.testMode && (!allDescriptionsPlayed || !complete)}

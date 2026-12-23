@@ -16,6 +16,9 @@
 
 ## During the study
 
+- If the browser fails to register a finished description, use the researcher listening-confirmation control only after verifying the participant heard it in full. If it was interrupted, retry the initial playback instead.
+- The submission screen lists unfulfilled requirements. Preserve the current answers before refreshing. Already submitted trials remain in browser autosave.
+
 - Do not reveal condition names to participants.
 - Comprehension images appear in a randomized order for each participant.
 - After each image, collect mental demand and frustration ratings.

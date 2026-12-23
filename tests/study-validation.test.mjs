@@ -348,11 +348,14 @@ test("expected speech interruptions do not display playback errors", async () =>
 test("comprehension audio remains available with only one replay", async () => {
   const player = await readFile(new URL("../components/AudioDescriptionPlayer.tsx", import.meta.url), "utf8");
   const flow = await readFile(new URL("../components/study/ComprehensionFlow.tsx", import.meta.url), "utf8");
-  assert.match(player, /onClick=\{\(\) => play\(false\)\} disabled=\{locked \|\| playedOnce\}/);
+  assert.match(player, /onClick=\{\(\) => play\(false\)\} disabled=\{locked \|\| playing \|\| hasCompleted\}/);
   assert.doesNotMatch(player, /\{description\}<\/p>|description-transcript/);
   assert.match(flow, /maxReplays=\{1\}/);
   assert.match(flow, /<AudioDescriptionPlayer[\s\S]*<section className="question-card"><h3>Scene recall/);
-  assert.match(flow, /setAudioCompleted\(false\)[\s\S]*setPlayEvents/);
+  assert.doesNotMatch(flow, /setAudioCompleted\(false\)/);
+  assert.match(player, /onInterrupted: \(\) => settle\(event, "interrupted"\)/);
+  assert.match(player, /"researcher-confirmed"/);
+  assert.match(flow, /missingRequirements\.length/);
 });
 
 test("test mode can generate mock records and jump to the save page", async () => {

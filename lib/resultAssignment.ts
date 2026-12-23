@@ -55,6 +55,7 @@ export function buildResultAssignment(state: StudyState) {
     firstPlaybackOrder: response.playbackEvents
       .filter(event => !event.isReplay)
       .sort((a, b) => a.eventSequence - b.eventSequence)
+      .filter((event, index, events) => events.findIndex(first => first.label === event.label) === index)
       .map(({ label, condition }) => ({ label, condition }))
   }));
 
@@ -80,6 +81,17 @@ export function buildResultAssignment(state: StudyState) {
     trial.firstPlaybackOrder, trial.descriptionOrder.map(({ label, condition }) => ({ label, condition }))
   ))) {
     issues.push("Observed preference first plays differ from the assigned presentation order.");
+  }
+
+  if (!state.testMode) {
+    const playbackAttempts = [
+      ...state.comprehensionResponses.flatMap(response => response.audioPlayEvents),
+      ...state.preferenceResponses.flatMap(response => response.playbackEvents)
+    ];
+    const manual = playbackAttempts.filter(event => event.completionSource === "researcher-confirmed").length;
+    const interrupted = playbackAttempts.filter(event => event.outcome && event.outcome !== "completed").length;
+    if (manual) issues.push(`${manual} audio attempt(s) required researcher confirmation of listening completion.`);
+    if (interrupted) issues.push(`${interrupted} audio attempt(s) were interrupted, failed, or unconfirmed. Review playback logs.`);
   }
 
   return {

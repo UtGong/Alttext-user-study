@@ -5,6 +5,8 @@ export type SpeechVoiceOption = {
   label: string;
 };
 
+export type SpeechCompletionSource = "browser" | "timer-fallback";
+
 export const QUESTION_AUDIO_STARTING_EVENT = "question-audio-starting";
 export const SPEECH_INPUT_STARTING_EVENT = "speech-input-starting";
 
@@ -13,10 +15,7 @@ export function isSpeechSupported() {
 }
 
 export function getAvailableVoices(): SpeechVoiceOption[] {
-  if (!isSpeechSupported()) {
-    return [];
-  }
-
+  if (!isSpeechSupported()) return [];
   return window.speechSynthesis.getVoices().map((voice) => ({
     name: voice.name,
     lang: voice.lang,
@@ -26,128 +25,124 @@ export function getAvailableVoices(): SpeechVoiceOption[] {
 }
 
 function getSelectedVoice(voiceURI?: string): SpeechSynthesisVoice | null {
-  if (!isSpeechSupported()) {
-    return null;
-  }
-
-  if (!voiceURI) {
-    return null;
-  }
-
-  const voices = window.speechSynthesis.getVoices();
-  return voices.find((voice) => voice.voiceURI === voiceURI) ?? null;
+  if (!isSpeechSupported() || !voiceURI) return null;
+  return window.speechSynthesis.getVoices().find((voice) => voice.voiceURI === voiceURI) ?? null;
 }
 
 function estimateSpeechDurationMs(text: string, speed: number) {
   const wordCount = text.trim().split(/\s+/).filter(Boolean).length;
-  const wordsPerMinute = 165 * Math.max(speed, 0.5);
-  const estimatedMinutes = wordCount / wordsPerMinute;
-  const estimatedMs = estimatedMinutes * 60 * 1000;
-
+  const estimatedMs = wordCount / (165 * Math.max(speed, 0.5)) * 60 * 1000;
   return Math.max(2500, Math.min(estimatedMs + 1200, 120000));
 }
 
+// Retain the utterance and its settlement callback. Some browser speech engines
+// omit cancellation/end events when question audio or voice input interrupts it.
+let interruptActive: (() => void) | undefined;
+let activeUtterance: SpeechSynthesisUtterance | undefined;
+
 export function stopSpeech() {
-  if (isSpeechSupported()) {
-    window.speechSynthesis.cancel();
-  }
+  interruptActive?.();
+  if (isSpeechSupported()) window.speechSynthesis.cancel();
 }
 
 export function speakText({
-  text,
-  speed,
-  voiceURI,
-  onStart,
-  onEnd,
-  onError
+  text, speed, voiceURI, onStart, onEnd, onError, onInterrupted, onUnconfirmed
 }: {
   text: string;
   speed: number;
   voiceURI?: string;
   onStart?: () => void;
-  onEnd?: () => void;
+  onEnd?: (source: SpeechCompletionSource) => void;
   onError?: (message: string) => void;
+  onInterrupted?: () => void;
+  onUnconfirmed?: () => void;
 }) {
   if (!isSpeechSupported()) {
     onError?.("Speech synthesis is not supported in this browser.");
-    onEnd?.();
     return;
   }
 
   const cleanedText = text.trim();
-
   if (!cleanedText) {
     onError?.("There is no description text to play.");
-    onEnd?.();
     return;
   }
 
-  window.speechSynthesis.cancel();
+  stopSpeech();
 
-  const utterance = new SpeechSynthesisUtterance(cleanedText);
-  const selectedVoice = getSelectedVoice(voiceURI);
-
-  utterance.rate = speed;
-  utterance.pitch = 1;
-  utterance.volume = 1;
-
-  if (selectedVoice) {
-    utterance.voice = selectedVoice;
-    utterance.lang = selectedVoice.lang;
-  } else {
-    utterance.lang = "en-US";
+  let utterance: SpeechSynthesisUtterance;
+  try {
+    utterance = new SpeechSynthesisUtterance(cleanedText);
+    const selectedVoice = getSelectedVoice(voiceURI);
+    utterance.rate = speed;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+    if (selectedVoice) {
+      utterance.voice = selectedVoice;
+      utterance.lang = selectedVoice.lang;
+    } else {
+      utterance.lang = "en-US";
+    }
+  } catch {
+    onError?.("Speech could not be prepared. Try another browser or voice.");
+    return;
   }
 
   let finished = false;
+  let fallbackTimer: number | undefined;
+  const estimate = estimateSpeechDurationMs(cleanedText, speed);
+  const startedAt = Date.now();
 
-  const fallbackTimer = window.setTimeout(() => {
-    if (!finished) {
-      finished = true;
-      onEnd?.();
+  function settle(callback?: () => void) {
+    if (finished) return;
+    finished = true;
+    if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+    if (interruptActive === interrupt) {
+      interruptActive = undefined;
+      activeUtterance = undefined;
     }
-  }, estimateSpeechDurationMs(cleanedText, speed));
+    callback?.();
+  }
 
-  utterance.onend = () => {
-    if (!finished) {
-      finished = true;
-      window.clearTimeout(fallbackTimer);
-      onEnd?.();
-    }
-  };
+  function interrupt() {
+    settle(onInterrupted);
+  }
 
-  utterance.onerror = (event) => {
-    if (!finished) {
-      finished = true;
-      window.clearTimeout(fallbackTimer);
-
-      // Browsers report canceling the current utterance as an error when the
-      // participant starts it again or switches playback settings. This is an
-      // expected control action, not a playback failure. It must also not call
-      // onEnd, because the interrupted utterance did not finish.
-      if (event.error === "interrupted" || event.error === "canceled") {
+  function checkFallback() {
+    if (finished) return;
+    // Never call an utterance complete while the browser still reports speech.
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      if (Date.now() - startedAt < Math.max(estimate * 3, 30000)) {
+        fallbackTimer = window.setTimeout(checkFallback, 2000);
         return;
       }
-
-      onError?.(`Speech failed: ${event.error}. Try the system default voice or another browser.`);
-      onEnd?.();
+      settle(onUnconfirmed);
+      window.speechSynthesis.cancel();
+      return;
     }
+    settle(() => onEnd?.("timer-fallback"));
+  }
+
+  interruptActive = interrupt;
+  activeUtterance = utterance;
+  utterance.onend = () => settle(() => onEnd?.("browser"));
+  utterance.onerror = (event) => {
+    if (event.error === "interrupted" || event.error === "canceled") {
+      interrupt();
+      return;
+    }
+    settle(() => onError?.(`Speech failed: ${event.error}. Try the system default voice or another browser.`));
   };
 
+  fallbackTimer = window.setTimeout(checkFallback, estimate);
   try {
-    window.speechSynthesis.speak(utterance);
-
-    // Do not wait for browser onstart. Some voices never fire it.
-    onStart?.();
-
+    // Use the retained reference so an asynchronous speech engine cannot lose it.
+    window.speechSynthesis.speak(activeUtterance);
+    if (!finished) onStart?.();
     window.setTimeout(() => {
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
-      }
+      if (!finished && window.speechSynthesis.paused) window.speechSynthesis.resume();
     }, 50);
   } catch {
-    finished = true;
-    window.clearTimeout(fallbackTimer);
-    onError?.("Speech could not be started. Try another voice or browser.");
-    onEnd?.();
+    settle(() => onError?.("Speech could not be started. Try another voice or browser."));
   }
 }

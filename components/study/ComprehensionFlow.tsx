@@ -10,6 +10,7 @@ import { RadioGroup } from "@/components/RadioGroup";
 import { SpeechAnswerInput } from "@/components/SpeechAnswerInput";
 import { StimulusImageToggle } from "@/components/StimulusImageToggle";
 import { calculateSpatialAccuracy } from "@/lib/scoring";
+import { stopSpeech } from "@/lib/audio";
 import { createStimulusTrialId, getComprehensionStimuli, getComprehensionStimulus, getConditionForStimulus, getDescriptionForStimulus, preferenceStimuli } from "@/lib/stimuli";
 import { LikertResponse, OrderedAudioPlayEvent, SpatialAnswer, StudyState } from "@/types/study";
 
@@ -53,8 +54,18 @@ export function ComprehensionFlow({ state, updateState }: Props) {
   const [audioStartedAt, setAudioStartedAt] = useState<string>();
   const [audioEndedAt, setAudioEndedAt] = useState<string>();
 
+  const missingRequirements = [
+    ...(!played || !audioCompleted ? ["Complete the audio description or ask the researcher to confirm listening."] : []),
+    ...(!freeRecall.trim() ? ["Scene recall"] : []),
+    ...questions.filter(q => !spatialAnswers[q.id]).map(q => q.question),
+    ...Object.entries(ratings).filter(([, value]) => value === null).map(([key]) => ratingQuestions[key as keyof typeof ratingQuestions]),
+    ...Object.entries(workload).filter(([, value]) => value === null).map(([key]) => workloadQuestions[key as keyof typeof workloadQuestions])
+  ];
+
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (!state.testMode && missingRequirements.length) return;
+    stopSpeech();
     const submittedAt = new Date().toISOString();
     const finalSteps = { singlePage: { startedAt, completedAt: submittedAt, responseTimeMs: Date.parse(submittedAt) - Date.parse(startedAt) } };
     const answers: SpatialAnswer[] = questions.map((q) => {
@@ -75,8 +86,8 @@ export function ComprehensionFlow({ state, updateState }: Props) {
         baselineSpatialExpressionCount, spatialSpatialExpressionCount, spatialKendallTau,
         spatialExpressionCount, presentedKendallTau,
         presentedWordCount: stimulus.descriptionMetrics?.[condition]?.wordCount ?? null,
-        replayCount: Math.max(0, playEvents.length - 1), replayed: playEvents.length > 1,
-        audioPlayEvents: playEvents, startedAt, audioStartedAt, audioEndedAt, submittedAt,
+        replayCount: playEvents.filter(event => event.isReplay).length, replayed: playEvents.some(event => event.isReplay),
+        audioPlayEvents: playEvents.map(event => event.outcome ? event : { ...event, outcome: "interrupted", settledAt: submittedAt }), startedAt, audioStartedAt, audioEndedAt, submittedAt,
         responseTimeMs: Date.parse(submittedAt) - Date.parse(startedAt),
         freeRecallQuestion: recallPrompt, freeRecall, spatialAnswers: answers,
         spatialAccuracyScore: accuracy.overall.correct,
@@ -105,7 +116,9 @@ export function ComprehensionFlow({ state, updateState }: Props) {
     )}
 
     <AudioDescriptionPlayer description={descriptionText} speed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} mode="trial" label="description" maxReplays={1}
-      onPlayed={() => { setPlayed(true); setAudioStartedAt(new Date().toISOString()); }} onPlaybackEvent={(event) => { setAudioCompleted(false); setPlayEvents((current) => [...current, { ...event, eventSequence: current.length + 1 }]); }} onEnded={() => { setAudioCompleted(true); setAudioEndedAt(new Date().toISOString()); }} />
+      onPlayed={() => { setPlayed(true); setAudioStartedAt(new Date().toISOString()); }} onPlaybackEvent={(event) => setPlayEvents((current) => [...current, { ...event, eventSequence: current.length + 1 }])}
+      onPlaybackSettled={(event) => setPlayEvents(current => current.map(attempt => attempt.playNumber === event.playNumber ? { ...attempt, ...event } : attempt))}
+      onEnded={() => { setAudioCompleted(true); setAudioEndedAt(new Date().toISOString()); }} />
 
       <section className="question-card"><h3>Scene recall</h3><div className="field-label"><label htmlFor="free-recall">{recallPrompt}</label><QuestionAudioButton text={recallPrompt} speed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} /><SpeechAnswerInput id="free-recall" required={required} rows={6} value={freeRecall} onChange={setFreeRecall} /></div></section>
 
@@ -120,6 +133,12 @@ export function ComprehensionFlow({ state, updateState }: Props) {
       <section className="question-card"><h3>Workload</h3>{(Object.entries(workloadQuestions) as [keyof typeof workloadQuestions, string][]).map(([name, legend]) => <LikertScale key={name} legend={legend} name={name} value={workload[name]} onChange={(value) => setWorkload((v) => ({ ...v, [name]: value }))} labels={workloadLabels} required={required} audioSpeed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} />)}</section>
 
       <StimulusImageToggle imageFilename={stimulus.imageFilename} imageUrl={stimulus.imageUrl} />
-      <AccessibleButton type="submit" disabled={required && (!played || !audioCompleted || !freeRecall.trim() || questions.some((q) => !spatialAnswers[q.id]) || Object.values(ratings).some((value) => value === null) || Object.values(workload).some((value) => value === null))}>Save and continue</AccessibleButton>
+      {required && missingRequirements.length > 0 && (
+        <div className="help-text" role="status" aria-live="polite">
+          <p>Before you can save and continue, complete:</p>
+          <ul>{missingRequirements.map((item, index) => <li key={index}>{item}</li>)}</ul>
+        </div>
+      )}
+      <AccessibleButton type="submit" disabled={required && missingRequirements.length > 0}>Save and continue</AccessibleButton>
   </form>;
 }

@@ -143,10 +143,11 @@ During real trials:
 
 - Participants can play the description.
 - Participants can replay the description.
-- Participants cannot pause.
-- Participants cannot change speed.
-- The Next button is disabled until the description has been played at least once.
-- Replay count is logged.
+- Participants cannot pause or change speed.
+- The first full listen must complete before a replay is offered. If the first attempt is interrupted, it can be retried.
+- Comprehension allows one voluntary replay. An interrupted replay does not invalidate a completed first listen.
+- If the voice finished but the browser did not report completion, the researcher can confirm that the participant heard the entire description using the recovery button. Do not confirm if they did not hear it.
+- Save and continue shows all missing requirements. Attempt outcomes, completion source and replay count are logged for analysis.
 
 ## Updated study procedure
 

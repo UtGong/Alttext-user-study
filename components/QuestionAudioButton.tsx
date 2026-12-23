@@ -30,6 +30,8 @@ export function QuestionAudioButton({
       speed,
       voiceURI,
       onEnd: () => setStatus("Question ended."),
+      onInterrupted: () => setStatus("Question playback interrupted."),
+      onUnconfirmed: () => setStatus("The browser did not confirm question playback. Play the question again if needed."),
       onError: (message) => {
         setErrorMessage(message);
         setStatus("Question could not be played.");
