@@ -35,14 +35,22 @@ export async function GET(request: Request) {
     }
 
     const collection = getStudyResultsCollectionName();
-    const snapshot = await getFirebaseDatabase()
+    const database = getFirebaseDatabase();
+    const snapshot = await database
       .collection(collection)
       .orderBy("createdAt", "desc")
       .get();
 
-    const results = snapshot.docs.map((document) => ({
+    // Researcher annotations live separately from immutable submitted study records.
+    // This endpoint is already access-key protected; never return notes publicly.
+    const noteDocuments = snapshot.docs.length
+      ? await database.getAll(...snapshot.docs.map((document) =>
+          document.ref.collection("researcherAnalysis").doc("notes")))
+      : [];
+    const results = snapshot.docs.map((document, index) => ({
+      ...document.data(),
       id: document.id,
-      ...document.data()
+      researcherAnalysis: noteDocuments[index]?.data() ?? null
     }));
 
     return NextResponse.json(

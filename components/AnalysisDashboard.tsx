@@ -5,6 +5,8 @@ import { AccessibleButton } from "@/components/AccessibleButton";
 import {
   analyzeStudyRecords,
   ANALYSIS_SESSION_KEY,
+  DEFAULT_ANALYSIS_SCOPE,
+  AnalysisScope,
   GroupSummary,
   NumericSummary,
   StudyAnalysis,
@@ -15,6 +17,13 @@ import {
 const format = (value: number | null, suffix = "") =>
   value === null ? "—" : `${value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${suffix}`;
 
+const conditionLabel = (name: string) =>
+  ({ baseline: "No Order", spatial2d: "Spatial 2D", spatial: "Spatial Depth" } as Record<string, string>)[name] ?? name;
+const conditionOrder = (rows: GroupSummary[]) => [...rows].sort((a, b) => {
+  const order = ["baseline", "spatial2d", "spatial"];
+  return (order.includes(a.name) ? order.indexOf(a.name) : 3) - (order.includes(b.name) ? order.indexOf(b.name) : 3);
+});
+const minutes = (seconds: number | null) => seconds === null ? "—" : format(seconds / 60);
 const mean = (summary: NumericSummary) => format(summary.mean);
 const meanWithN = (summary: NumericSummary) =>
   summary.n > 0 ? `${mean(summary)} (n=${summary.n})` : "—";
@@ -33,16 +42,18 @@ function SummaryCards({ analysis }: { analysis: StudyAnalysis }) {
   const cards = [
     ["Participants", analysis.participantCount],
     ["Comprehension trials", analysis.overall.trialCount],
-    ["Spatial accuracy", format(analysis.overall.spatialAccuracyPercent, "%")],
-    ["Uncertain answers", analysis.overall.uncertainAnswerCount],
+    ["Excluded comprehension trials", analysis.excludedComprehensionTrialCount],
+    ["Mean information sufficiency", mean(analysis.overall.contentComprehension)],
     ["Mean scene clarity", mean(analysis.overall.overallSceneClarity)],
     ["Mean spatial confidence", mean(analysis.overall.spatialRelationsConfidence)],
     ["Mean mental demand", mean(analysis.overall.mentalDemand)],
-    ["Mean complexity score", mean(analysis.overall.complexityScore)],
+    ["Mean frustration", mean(analysis.overall.frustration)],
+    ["Mean presented words", mean(analysis.overall.presentedWordCount)],
     ["Mean presented spatial expressions", mean(analysis.overall.presentedSpatialExpressionCount)],
-    ["Mean presented Kendall’s τ", mean(analysis.overall.presentedKendallTau)],
-    ["Preference trials", analysis.preferenceTrialCount],
-    ["No-preference choices", analysis.noPreferenceCount]
+    ["Total audio replays", analysis.overall.totalReplays],
+    ["Recorded trial time (min)", minutes(analysis.overall.totalResponseTimeSeconds)],
+    ...(analysis.scope.includeSpatialQuestions ? [["Spatial accuracy (definite answers)", format(analysis.overall.spatialAccuracyPercent, "%")], ["Uncertain answers", analysis.overall.uncertainAnswerCount]] : []),
+    ...(analysis.scope.includePreferences ? [["Preference trials", analysis.preferenceTrialCount], ["No-preference choices", analysis.noPreferenceCount]] : [])
   ];
 
   return (
@@ -152,11 +163,11 @@ function AnalysisCharts({ analysis }: { analysis: StudyAnalysis }) {
       <h2 id="analysis-charts-heading">Relationship analysis</h2>
       <p>These descriptive plots show how outcomes vary with the number of spatial expressions in the description presented. Connected points summarize count groups and do not imply causation.</p>
       <div className="analysis-chart-grid">
-        <RelationshipChart title="Spatial expressions and accuracy" description="Percent correct among eligible spatial answers at each expression count." series={[{ label: "Spatial accuracy", color: "#0b57d0", values: values((row) => row.spatialAccuracyPercent) }]} yMinimum={0} yMaximum={100} yLabel="Spatial accuracy" ySuffix="%" />
+        {analysis.scope.includeSpatialQuestions && <RelationshipChart title="Spatial expressions and accuracy" description="Percent correct among eligible spatial answers at each expression count." series={[{ label: "Spatial accuracy", color: "#0b57d0", values: values((row) => row.spatialAccuracyPercent) }]} yMinimum={0} yMaximum={100} yLabel="Spatial accuracy" ySuffix="%" />} 
         <RelationshipChart title="Spatial expressions and experience ratings" description="Mean participant ratings on the 1–5 scale at each expression count." series={[
           { label: "Scene clarity", color: "#0b57d0", values: values((row) => row.overallSceneClarity.mean) },
           { label: "Spatial confidence", color: "#8a3ffc", values: values((row) => row.spatialRelationsConfidence.mean) },
-          { label: "Comprehension", color: "#198038", values: values((row) => row.contentComprehension.mean) }
+          { label: "Information sufficiency", color: "#198038", values: values((row) => row.contentComprehension.mean) }
         ]} yMinimum={1} yMaximum={5} yLabel="Mean rating (1–5)" />
         <RelationshipChart title="Spatial expressions and workload" description="Mean workload ratings on the 1–5 scale at each expression count." series={[
           { label: "Mental demand", color: "#d9480f", values: values((row) => row.mentalDemand.mean) },
@@ -165,6 +176,31 @@ function AnalysisCharts({ analysis }: { analysis: StudyAnalysis }) {
       </div>
     </section>
   );
+}
+
+function ConditionExperienceChart({ rows }: { rows: GroupSummary[] }) {
+  const metrics = [
+    { label: "Information sufficiency", field: "contentComprehension" },
+    { label: "Scene clarity", field: "overallSceneClarity" },
+    { label: "Spatial confidence", field: "spatialRelationsConfidence" },
+    { label: "Mental demand", field: "mentalDemand" },
+    { label: "Frustration", field: "frustration" }
+  ] as const;
+  return <section className="card">
+    <h2>Experience ratings by condition</h2>
+    <p>Mean of completed trials, on the 1–5 scale. Lower mental demand and frustration are better.</p>
+    <div className="analysis-chart-grid">
+      {metrics.map(({ label, field }) => <section className="analysis-chart" key={field}>
+        <h3>{label}</h3>
+        {conditionOrder(rows).map(row => <div key={row.name} style={{ margin: "0.65rem 0" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
+            <span>{conditionLabel(row.name)}</span><strong>{meanWithN(row[field])}</strong>
+          </div>
+          {row[field].mean !== null && <meter min={0} max={5} value={row[field].mean ?? 0} aria-label={`${conditionLabel(row.name)}, ${label}`} style={{ width: "100%", height: "1rem" }} />}
+        </div>)}
+      </section>)}
+    </div>
+  </section>;
 }
 
 function DescriptionMetricsTable({ title, rows }: { title: string; rows: GroupSummary[] }) {
@@ -182,6 +218,7 @@ function DescriptionMetricsTable({ title, rows }: { title: string; rows: GroupSu
               <th scope="col">Baseline spatial expressions</th>
               <th scope="col">Spatial-order expressions</th>
               <th scope="col">Spatial-order Kendall’s τ</th>
+              <th scope="col">Presented words</th>
               <th scope="col">Presented expressions</th>
               <th scope="col">Presented Kendall’s τ</th>
             </tr>
@@ -189,12 +226,13 @@ function DescriptionMetricsTable({ title, rows }: { title: string; rows: GroupSu
           <tbody>
             {rows.map((row) => (
               <tr key={row.name}>
-                <th scope="row">{row.name}</th>
+                <th scope="row">{conditionLabel(row.name)}</th>
                 <td>{row.trialCount}</td>
                 <td>{meanWithN(row.complexityScore)}</td>
                 <td>{meanWithN(row.baselineSpatialExpressionCount)}</td>
                 <td>{meanWithN(row.spatialSpatialExpressionCount)}</td>
                 <td>{meanWithN(row.spatialKendallTau)}</td>
+                <td>{meanWithN(row.presentedWordCount)}</td>
                 <td>{meanWithN(row.presentedSpatialExpressionCount)}</td>
                 <td>{meanWithN(row.presentedKendallTau)}</td>
               </tr>
@@ -206,7 +244,7 @@ function DescriptionMetricsTable({ title, rows }: { title: string; rows: GroupSu
   );
 }
 
-function TrialMetricsTable({ rows }: { rows: TrialMetricSummary[] }) {
+function TrialMetricsTable({ rows, showSpatial }: { rows: TrialMetricSummary[]; showSpatial: boolean }) {
   return (
     <div className="table-scroll">
       <h3>Trial-level description metrics</h3>
@@ -221,9 +259,15 @@ function TrialMetricsTable({ rows }: { rows: TrialMetricSummary[] }) {
             <th scope="col">Baseline expressions</th>
             <th scope="col">Spatial-order expressions</th>
             <th scope="col">Spatial-order τ</th>
+            <th scope="col">Words</th>
             <th scope="col">Presented expressions</th>
             <th scope="col">Presented τ</th>
-            <th scope="col">Spatial accuracy</th>
+            {showSpatial && <th scope="col">Spatial accuracy</th>}
+            <th scope="col">Info sufficiency</th>
+            <th scope="col">Scene clarity</th>
+            <th scope="col">Spatial confidence</th>
+            <th scope="col">Mental demand</th>
+            <th scope="col">Frustration</th>
             <th scope="col">Replays</th>
             <th scope="col">Time (sec)</th>
           </tr>
@@ -232,16 +276,22 @@ function TrialMetricsTable({ rows }: { rows: TrialMetricSummary[] }) {
           {rows.map((row, index) => (
             <tr key={`${row.imageId}-${row.trialIndex ?? index}`}>
               <td>{row.trialIndex ?? index + 1}</td>
-              <th scope="row">{row.imageFilename || row.imageId || "Unknown"}</th>
-              <td>{row.condition}</td>
+              <th scope="row">{row.artworkNumber ?? (row.imageFilename || row.imageId || "Unknown")}</th>
+              <td>{conditionLabel(row.condition)}</td>
               <td>{row.complexityLevel}</td>
               <td>{format(row.complexityScore)}</td>
               <td>{format(row.baselineSpatialExpressionCount)}</td>
               <td>{format(row.spatialSpatialExpressionCount)}</td>
               <td>{format(row.spatialKendallTau)}</td>
+              <td>{format(row.presentedWordCount)}</td>
               <td>{format(row.presentedSpatialExpressionCount)}</td>
               <td>{format(row.presentedKendallTau)}</td>
-              <td>{format(row.spatialAccuracyPercent, "%")}</td>
+              {showSpatial && <td>{format(row.spatialAccuracyPercent, "%")}</td>}
+              <td>{format(row.informationSufficiency)}</td>
+              <td>{format(row.sceneClarity)}</td>
+              <td>{format(row.spatialConfidence)}</td>
+              <td>{format(row.mentalDemand)}</td>
+              <td>{format(row.frustration)}</td>
               <td>{format(row.replayCount)}</td>
               <td>{format(row.responseTimeSeconds)}</td>
             </tr>
@@ -252,7 +302,7 @@ function TrialMetricsTable({ rows }: { rows: TrialMetricSummary[] }) {
   );
 }
 
-function OutcomeTable({ title, rows }: { title: string; rows: GroupSummary[] }) {
+function OutcomeTable({ title, rows, showSpatial = false }: { title: string; rows: GroupSummary[]; showSpatial?: boolean }) {
   return (
     <section className="card">
       <h2>{title}</h2>
@@ -263,32 +313,30 @@ function OutcomeTable({ title, rows }: { title: string; rows: GroupSummary[] }) 
               <th scope="col">Group</th>
               <th scope="col">Participants</th>
               <th scope="col">Trials</th>
-              <th scope="col">Spatial accuracy</th>
-              <th scope="col">Uncertain</th>
+              {showSpatial && <><th scope="col">Spatial accuracy</th><th scope="col">Uncertain</th></>}
               <th scope="col">Scene clarity</th>
               <th scope="col">Spatial confidence</th>
-              <th scope="col">Comprehension</th>
+              <th scope="col">Information sufficiency</th>
               <th scope="col">Mental demand</th>
               <th scope="col">Frustration</th>
-              <th scope="col">Mean replays</th>
-              <th scope="col">Mean time (sec)</th>
+              <th scope="col">Total replays</th>
+              <th scope="col">Mean trial time (min)</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.name}>
-                <th scope="row">{row.name}</th>
+                <th scope="row">{conditionLabel(row.name)}</th>
                 <td>{row.participantCount}</td>
                 <td>{row.trialCount}</td>
-                <td>{format(row.spatialAccuracyPercent, "%")} ({row.spatialCorrect}/{row.spatialEligible})</td>
-                <td>{row.uncertainAnswerCount}</td>
+                {showSpatial && <><td>{format(row.spatialAccuracyPercent, "%")} ({row.spatialCorrect}/{row.spatialEligible})</td><td>{row.uncertainAnswerCount}</td></>}
                 <td>{mean(row.overallSceneClarity)}</td>
                 <td>{mean(row.spatialRelationsConfidence)}</td>
                 <td>{mean(row.contentComprehension)}</td>
                 <td>{mean(row.mentalDemand)}</td>
                 <td>{mean(row.frustration)}</td>
-                <td>{mean(row.replayCount)}</td>
-                <td>{mean(row.responseTimeSeconds)}</td>
+                <td>{row.totalReplays}</td>
+                <td>{minutes(row.responseTimeSeconds.mean)}</td>
               </tr>
             ))}
           </tbody>
@@ -306,7 +354,7 @@ function SpatialBreakdownTable({ title, rows }: { title: string; rows: GroupSumm
         <table className="analysis-table">
           <thead><tr><th scope="col">Group</th><th scope="col">Participants</th><th scope="col">Contributing trials</th><th scope="col">Correct</th><th scope="col">Eligible</th><th scope="col">Accuracy</th><th scope="col">Uncertain</th></tr></thead>
           <tbody>{rows.map((row) => (
-            <tr key={row.name}><th scope="row">{row.name}</th><td>{row.participantCount}</td><td>{row.trialCount}</td><td>{row.spatialCorrect}</td><td>{row.spatialEligible}</td><td>{format(row.spatialAccuracyPercent, "%")}</td><td>{row.uncertainAnswerCount}</td></tr>
+            <tr key={row.name}><th scope="row">{conditionLabel(row.name)}</th><td>{row.participantCount}</td><td>{row.trialCount}</td><td>{row.spatialCorrect}</td><td>{row.spatialEligible}</td><td>{format(row.spatialAccuracyPercent, "%")}</td><td>{row.uncertainAnswerCount}</td></tr>
           ))}</tbody>
         </table>
       </div>
@@ -319,6 +367,7 @@ export function AnalysisDashboard() {
   const [selectedIndexes, setSelectedIndexes] = useState<number[]>([]);
   const [error, setError] = useState("");
   const [loaded, setLoaded] = useState(false);
+  const [scope, setScope] = useState<AnalysisScope>(DEFAULT_ANALYSIS_SCOPE);
 
   useEffect(() => {
     try {
@@ -331,7 +380,10 @@ export function AnalysisDashboard() {
       const parsed = JSON.parse(stored) as StudyRecord[];
       if (!Array.isArray(parsed)) throw new Error("The fetched data could not be read.");
       setRecords(parsed);
-      setSelectedIndexes(parsed.map((_, index) => index));
+      const mainStudyIndexes = parsed.flatMap((record, index) =>
+        record.testMode !== true && record.schemaVersion === 15 && typeof record.participantId === "string" && /^P(?:0[1-9]|10)$/i.test(record.participantId)
+          ? [index] : []);
+      setSelectedIndexes(mainStudyIndexes);
       setLoaded(true);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "The fetched data could not be read.");
@@ -343,7 +395,7 @@ export function AnalysisDashboard() {
     () => records.filter((_, index) => selectedIndexes.includes(index)),
     [records, selectedIndexes]
   );
-  const analysis = useMemo(() => analyzeStudyRecords(selectedRecords), [selectedRecords]);
+  const analysis = useMemo(() => analyzeStudyRecords(selectedRecords, scope), [selectedRecords, scope]);
 
   const toggleRecord = (index: number) => {
     setSelectedIndexes((current) =>
@@ -376,7 +428,7 @@ export function AnalysisDashboard() {
         <h2 id="select-data-heading">Select data to analyze</h2>
         <p>
           Choose the participant records to include. Results update automatically when the
-          selection changes.
+          selection changes. Numbered, non-test main-study records are selected by default; pilot records can be selected manually.
         </p>
         {records.length > 0 && (
           <fieldset className="fieldset">
@@ -411,13 +463,19 @@ export function AnalysisDashboard() {
             </div>
           </fieldset>
         )}
+        <fieldset className="fieldset">
+          <legend>Analysis scope</legend>
+          <p>Default: completed comprehension trials, experience ratings, description characteristics, and free recall/interviews. Explicitly skipped trials are always excluded.</p>
+          <label className="checkbox-label"><input type="checkbox" checked={scope.includeSpatialQuestions} onChange={(event) => setScope((current) => ({ ...current, includeSpatialQuestions: event.target.checked }))} /><span>Include spatial-question scores (only when administered)</span></label>
+          <label className="checkbox-label"><input type="checkbox" checked={scope.includePreferences} onChange={(event) => setScope((current) => ({ ...current, includePreferences: event.target.checked }))} /><span>Include preference trials (only when administered)</span></label>
+        </fieldset>
         <div className="button-row">
           <AccessibleButton
             variant="secondary"
             disabled={selectedRecords.length === 0}
             onClick={() => downloadJson("study-results-selected.json", selectedRecords)}
           >
-            Save selected data as JSON
+            Save original records and annotations as JSON
           </AccessibleButton>
           <AccessibleButton
             variant="secondary"
@@ -433,24 +491,25 @@ export function AnalysisDashboard() {
       {loaded && selectedRecords.length > 0 && (
         <div aria-live="polite">
           <section className="card">
-            <h2>Overall performance</h2>
+            <h2>Overall experience and completion</h2>
             <p>
-              {analysis.includedRecordCount} non-test records included; {analysis.excludedTestRecordCount} test-mode records excluded.
+              {analysis.includedRecordCount} non-test records included; {analysis.excludedTestRecordCount} test-mode records excluded. {analysis.excludedComprehensionTrialCount} explicitly skipped comprehension trials excluded; {analysis.excludedPreferenceTrialCount} preference records excluded.
             </p>
             <SummaryCards analysis={analysis} />
           </section>
 
+          <ConditionExperienceChart rows={analysis.byCondition} />
           <AnalysisCharts analysis={analysis} />
 
-          <OutcomeTable title="Performance by condition" rows={analysis.byCondition} />
-          <OutcomeTable title="Performance by image complexity" rows={analysis.byComplexity} />
-          <OutcomeTable title="Performance by number of spatial expressions" rows={analysis.bySpatialExpressionCount} />
-          <DescriptionMetricsTable title="Description metrics by condition" rows={analysis.byCondition} />
+          <OutcomeTable title="Experience by condition" rows={conditionOrder(analysis.byCondition)} showSpatial={scope.includeSpatialQuestions} />
+          <OutcomeTable title="Experience by image complexity" rows={analysis.byComplexity} showSpatial={scope.includeSpatialQuestions} />
+          <OutcomeTable title="Experience by number of spatial expressions" rows={analysis.bySpatialExpressionCount} showSpatial={scope.includeSpatialQuestions} />
+          <OutcomeTable title="Experience by trial position (7-trial blocks)" rows={analysis.byTrialPosition} showSpatial={scope.includeSpatialQuestions} />
+          <DescriptionMetricsTable title="Description metrics by condition" rows={conditionOrder(analysis.byCondition)} />
           <DescriptionMetricsTable title="Description metrics by image complexity" rows={analysis.byComplexity} />
-          <SpatialBreakdownTable title="Spatial accuracy by frame of reference" rows={analysis.byFrameOfReference} />
-          <SpatialBreakdownTable title="Spatial accuracy by object focus" rows={analysis.byObjectFocus} />
+          {scope.includeSpatialQuestions && <><SpatialBreakdownTable title="Spatial accuracy by frame of reference" rows={analysis.byFrameOfReference} /><SpatialBreakdownTable title="Spatial accuracy by object focus" rows={analysis.byObjectFocus} /></>}
 
-          <section className="card">
+          {scope.includePreferences && <section className="card">
             <h2>Preference results</h2>
             <div className="table-scroll">
               <table className="analysis-table">
@@ -464,16 +523,21 @@ export function AnalysisDashboard() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </section>}
 
           <section className="card">
-            <h2>Individual participant performance</h2>
+            <h2>Individual participant experience</h2>
             {analysis.participants.map((participant) => (
-              <details className="participant-analysis" key={participant.recordId || participant.participantId}>
-                <summary>{participant.participantId} — {format(participant.overall.spatialAccuracyPercent, "%")} spatial accuracy</summary>
+              <details className="participant-analysis" key={participant.recordId || participant.participantId} open={analysis.participants.length === 1 || undefined}>
+                <summary>{participant.participantId} — {participant.overall.trialCount} completed trials; scene clarity {mean(participant.overall.overallSceneClarity)}/5{scope.includeSpatialQuestions ? ` · ${format(participant.overall.spatialAccuracyPercent, "%")} spatial accuracy` : ""}</summary>
                 <p>Schema {participant.schemaVersion ?? "unknown"}; app {participant.appVersion || "unknown"}; sequence group {participant.sequenceGroup || "unknown"}.</p>
-                <OutcomeTable title="Condition results" rows={participant.byCondition} />
-                <TrialMetricsTable rows={participant.trialMetrics} />
+                <p>{participant.overall.trialCount} included comprehension trials; {participant.excludedComprehensionTrials.length} explicitly skipped; {participant.excludedPreferenceTrialCount} excluded preference records. Recorded trial time: {minutes(participant.overall.totalResponseTimeSeconds)} minutes.</p>
+                {participant.excludedComprehensionTrials.length > 0 && <ul>{participant.excludedComprehensionTrials.map((trial, index) => <li key={index}>Trial {trial.trialIndex ?? "unknown"} (artwork {trial.artworkNumber ?? "unknown"}): {trial.reason}</li>)}</ul>}
+                {participant.researcherPreliminaryAnalysis && <section className="qualitative-response"><h3>Preliminary analysis</h3><p style={{ whiteSpace: "pre-wrap" }}>{participant.researcherPreliminaryAnalysis}</p></section>}
+                <OutcomeTable title="Condition results" rows={conditionOrder(participant.byCondition)} showSpatial={scope.includeSpatialQuestions} />
+                <DescriptionMetricsTable title="Description characteristics by condition" rows={conditionOrder(participant.byCondition)} />
+                <OutcomeTable title="Experience over time (7-trial blocks)" rows={participant.byTrialPosition} showSpatial={scope.includeSpatialQuestions} />
+                <TrialMetricsTable rows={participant.trialMetrics} showSpatial={scope.includeSpatialQuestions} />
                 {participant.preference.length > 0 && (
                   <div className="table-scroll">
                     <h3>Preference results</h3>
@@ -488,18 +552,20 @@ export function AnalysisDashboard() {
                 {participant.dataQualityFlags.length > 0 && (
                   <div><h3>Data-quality flags</h3><ul>{participant.dataQualityFlags.map((flag) => <li key={flag}>{flag}</li>)}</ul></div>
                 )}
-                <h3>Preference explanations</h3>
+                {scope.includePreferences && <><h3>Preference explanations</h3>
                 {participant.preferenceExplanations.map((response, index) => (
                   <div className="qualitative-response" key={`${response.preferredCondition}-${index}`}><strong>Preferred condition: {response.preferredCondition || "Unknown"}</strong><p>{response.explanation || "No response"}</p></div>
-                ))}
-                <h3>Free recall responses</h3>
+                ))}</>}
+                <h3>Free recall responses (for manual coding)</h3>
                 {participant.freeRecallResponses.map((response, index) => (
                   <div className="qualitative-response" key={`${response.imageId}-${index}`}>
-                    <strong>{response.condition || "Unknown condition"}, image {response.imageId || index + 1}</strong>
+                    <strong>Trial {response.trialIndex ?? index + 1} · Artwork {response.artworkNumber ?? response.imageId} · {conditionLabel(response.condition)}</strong>
                     <p>{response.response || "No response"}</p>
+                    {response.description && <details><summary>Presented description</summary><p>{response.description}</p></details>}
                   </div>
                 ))}
                 <h3>Interview responses</h3>
+                {participant.researcherInterviewNotes && <div className="qualitative-response"><strong>Researcher interview notes</strong><p style={{ whiteSpace: "pre-wrap" }}>{participant.researcherInterviewNotes}</p></div>}
                 {participant.interviewResponses.map((response, index) => (
                   <div className="qualitative-response" key={`${response.question}-${index}`}><strong>{response.question}</strong><p>{response.answer || "No response"}</p></div>
                 ))}
@@ -510,11 +576,11 @@ export function AnalysisDashboard() {
           <section className="card">
             <h2>Updated analysis plan</h2>
             <ol>
-              <li><strong>Primary outcome:</strong> spatial-answer accuracy by condition, using stored eligible denominators and reporting uncertainty separately.</li>
+              <li><strong>Comprehension:</strong> manually code free recall for correctly recalled objects and relationships. Include spatial-question accuracy only for administered assessments.</li>
               <li><strong>Description metrics:</strong> report spatial-expression counts and Kendall&apos;s τ for the baseline, spatial-order, and actually presented descriptions, alongside image complexity.</li>
               <li><strong>Secondary outcomes:</strong> scene clarity, spatial confidence, content comprehension, mental demand, frustration, replay behavior, and response time.</li>
-              <li><strong>Preference:</strong> first-choice rates and mean ranks by stored condition, with the description metrics for each option.</li>
-              <li><strong>Moderators:</strong> describe results by complexity, frame of reference, and main versus secondary object focus.</li>
+              <li><strong>Preference:</strong> analyze only when administered; exclude explicitly skipped trials.</li>
+              <li><strong>Potential confounds:</strong> description length, spatial expression count, artwork complexity, trial position, and replays.</li>
               <li><strong>Qualitative analysis:</strong> manually code free recall, preference explanations, and interviews; report a codebook and inter-rater agreement rather than automated scores.</li>
               <li><strong>Final inference:</strong> after data collection, inspect distributions and use participant/image-aware mixed models or corrected paired nonparametric tests. Report effect sizes and uncertainty, not p-values alone.</li>
             </ol>

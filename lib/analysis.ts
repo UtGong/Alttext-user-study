@@ -16,6 +16,24 @@ export type StudyRecord = Record<string, unknown> & {
 
 export const ANALYSIS_SESSION_KEY = "blv-study-analysis-records";
 
+export type AnalysisScope = {
+  includeSpatialQuestions: boolean;
+  includePreferences: boolean;
+};
+
+export const DEFAULT_ANALYSIS_SCOPE: AnalysisScope = {
+  includeSpatialQuestions: false,
+  includePreferences: false
+};
+
+const isSkipMarker = (value: unknown) =>
+  typeof value === "string" && /^\s*\(?\s*skip(?:ped)?(?:\s+(?:this\s+)?trial)?\s*\)?[.!]?\s*$/i.test(value);
+
+function skippedTrial(trial: Record<string, unknown>, responseField: string) {
+  return trial.skipped === true || trial.status === "skipped" || isSkipMarker(trial[responseField]);
+}
+
+
 export type NumericSummary = {
   n: number;
   mean: number | null;
@@ -37,6 +55,7 @@ export type GroupSummary = {
   baselineSpatialExpressionCount: NumericSummary;
   spatialSpatialExpressionCount: NumericSummary;
   presentedSpatialExpressionCount: NumericSummary;
+  presentedWordCount: NumericSummary;
   spatialKendallTau: NumericSummary;
   presentedKendallTau: NumericSummary;
   overallSceneClarity: NumericSummary;
@@ -46,6 +65,8 @@ export type GroupSummary = {
   frustration: NumericSummary;
   effort: NumericSummary;
   replayCount: NumericSummary;
+  totalReplays: number;
+  totalResponseTimeSeconds: number;
   responseTimeSeconds: NumericSummary;
 };
 
@@ -62,6 +83,13 @@ export type PreferenceSummary = {
 
 export type TrialMetricSummary = {
   trialIndex: number | null;
+  artworkNumber: number | null;
+  presentedWordCount: number | null;
+  sceneClarity: number | null;
+  informationSufficiency: number | null;
+  spatialConfidence: number | null;
+  mentalDemand: number | null;
+  frustration: number | null;
   imageId: string;
   imageFilename: string;
   condition: string;
@@ -86,10 +114,15 @@ export type ParticipantAnalysis = {
   sequenceGroup: string;
   overall: GroupSummary;
   byCondition: GroupSummary[];
+  byTrialPosition: GroupSummary[];
+  excludedComprehensionTrials: { trialIndex: number | null; artworkNumber: number | null; reason: string }[];
+  excludedPreferenceTrialCount: number;
+  researcherInterviewNotes: string;
+  researcherPreliminaryAnalysis: string;
   trialMetrics: TrialMetricSummary[];
   preference: PreferenceSummary[];
   preferenceExplanations: { preferredCondition: string; explanation: string }[];
-  freeRecallResponses: { imageId: string; condition: string; response: string }[];
+  freeRecallResponses: { trialIndex: number | null; artworkNumber: number | null; imageId: string; condition: string; description: string; response: string }[];
   interviewResponses: { question: string; answer: string }[];
   dataQualityFlags: string[];
 };
@@ -97,6 +130,10 @@ export type ParticipantAnalysis = {
 export type StudyAnalysis = {
   generatedAt: string;
   planVersion: string;
+  scope: AnalysisScope;
+  excludedComprehensionTrialCount: number;
+  excludedPreferenceTrialCount: number;
+  byTrialPosition: GroupSummary[];
   includedRecordCount: number;
   excludedTestRecordCount: number;
   participantCount: number;
@@ -168,7 +205,8 @@ function enrichTrialMetrics(trial: Trial): Trial {
     spatialExpressionCount:
       asNumber(trial.spatialExpressionCount) ?? conditionMetric?.spatialExpressionCount ?? null,
     presentedKendallTau:
-      asNumber(trial.presentedKendallTau) ?? conditionMetric?.kendallTau ?? null
+      asNumber(trial.presentedKendallTau) ?? conditionMetric?.kendallTau ?? null,
+    presentedWordCount: asNumber(trial.presentedWordCount) ?? conditionMetric?.wordCount ?? null
   };
 }
 
@@ -259,6 +297,7 @@ function summarizeTrials(name: string, entries: { participantId: string; trial: 
     presentedSpatialExpressionCount: summarizeNumbers(
       entries.map(({ trial }) => asNumber(trial.spatialExpressionCount))
     ),
+    presentedWordCount: summarizeNumbers(entries.map(({ trial }) => asNumber(trial.presentedWordCount))),
     spatialKendallTau: summarizeNumbers(entries.map(({ trial }) => asNumber(trial.spatialKendallTau))),
     presentedKendallTau: summarizeNumbers(
       entries.map(({ trial }) => asNumber(trial.presentedKendallTau))
@@ -270,6 +309,8 @@ function summarizeTrials(name: string, entries: { participantId: string; trial: 
     frustration: summarizeNumbers(entries.map(({ trial }) => ratingValue(trial, "workload", "frustration"))),
     effort: summarizeNumbers(entries.map(({ trial }) => ratingValue(trial, "workload", "effort"))),
     replayCount: summarizeNumbers(entries.map(({ trial }) => asNumber(trial.replayCount))),
+    totalReplays: entries.reduce((sum, { trial }) => sum + (asNumber(trial.replayCount) ?? 0), 0),
+    totalResponseTimeSeconds: round(entries.reduce((sum, { trial }) => sum + (responseTimeSeconds(trial) ?? 0), 0)),
     responseTimeSeconds: summarizeNumbers(entries.map(({ trial }) => responseTimeSeconds(trial)))
   };
 }
@@ -434,6 +475,13 @@ function trialAccuracyPercent(trial: Trial) {
 function trialMetricSummary(trial: Trial): TrialMetricSummary {
   return {
     trialIndex: asNumber(trial.trialIndex),
+    artworkNumber: asNumber(trial.rowIndex),
+    presentedWordCount: asNumber(trial.presentedWordCount),
+    sceneClarity: ratingValue(trial, "ratings", "overallSceneClarity"),
+    informationSufficiency: ratingValue(trial, "ratings", "contentComprehension"),
+    spatialConfidence: ratingValue(trial, "ratings", "spatialRelationsConfidence"),
+    mentalDemand: ratingValue(trial, "workload", "mentalDemand"),
+    frustration: ratingValue(trial, "workload", "frustration"),
     imageId: asString(trial.imageId) || asString(trial.uuid),
     imageFilename: asString(trial.imageFilename),
     condition: asString(trial.condition, "unknown"),
@@ -450,7 +498,40 @@ function trialMetricSummary(trial: Trial): TrialMetricSummary {
   };
 }
 
-function participantAnalysis(record: StudyRecord): ParticipantAnalysis {
+function trialPositionGroups(entries: { participantId: string; trial: Trial }[]) {
+  return groupTrials(entries, (trial) => {
+    const index = asNumber(trial.trialIndex);
+    if (index === null || index < 1) return [];
+    const start = Math.floor((index - 1) / 7) * 7 + 1;
+    return [`Trials ${String(start).padStart(2, "0")}–${String(start + 6).padStart(2, "0")}`];
+  });
+}
+
+/** Scope applies to derived results only; original participant records are never altered. */
+function scopedRecord(record: StudyRecord, scope: AnalysisScope): StudyRecord {
+  const annotations = asObject(record.researcherAnalysis);
+  const spatialQuestionsAdministered = scope.includeSpatialQuestions && annotations.excludeSpatialQuestions !== true;
+  const preferencesAdministered = scope.includePreferences && annotations.excludePreferences !== true;
+  return {
+    ...record,
+    comprehensionResponses: asArray(record.comprehensionResponses)
+      .filter((trial) => !skippedTrial(trial, "freeRecall"))
+      .map((trial) => spatialQuestionsAdministered ? trial : {
+        ...trial,
+        spatialAnswers: [],
+        spatialAccuracyScore: null,
+        spatialEligibleQuestionCount: null,
+        spatialAccuracyProportion: null
+      }),
+    preferenceResponses: preferencesAdministered
+      ? asArray(record.preferenceResponses).filter((trial) => !skippedTrial(trial, "explanation"))
+      : []
+  };
+}
+
+function participantAnalysis(record: StudyRecord, scope: AnalysisScope): ParticipantAnalysis {
+  const original = record;
+  record = scopedRecord(record, scope);
   const participantId = participantIdFor(record);
   const entries = asArray(record.comprehensionResponses).map((trial) => ({
     participantId,
@@ -463,7 +544,9 @@ function participantAnalysis(record: StudyRecord): ParticipantAnalysis {
   const trials = entries.map((entry) => entry.trial);
 
   if (trials.length === 0) flags.push("No comprehension trials recorded.");
-  if (trials.some((trial) => asArray(trial.spatialAnswers).length === 0)) {
+  if (asObject(original.researcherAnalysis).excludeSpatialQuestions === true) flags.push("Spatial-question scores excluded by researcher annotation (not administered).");
+  if (asObject(original.researcherAnalysis).excludePreferences === true) flags.push("Preference responses excluded by researcher annotation (not administered).");
+  if (scope.includeSpatialQuestions && asObject(original.researcherAnalysis).excludeSpatialQuestions !== true && trials.some((trial) => asArray(trial.spatialAnswers).length === 0)) {
     flags.push("One or more trials have no spatial answers.");
   }
   if (trials.some((trial) => ratingValue(trial, "ratings", "overallSceneClarity") === null)) {
@@ -497,6 +580,13 @@ function participantAnalysis(record: StudyRecord): ParticipantAnalysis {
     sequenceGroup: asString(asObject(record.participant).sequenceGroup),
     overall: summarizeTrials("All conditions", entries),
     byCondition: groupTrials(entries, (trial) => [asString(trial.condition, "unknown")]),
+    byTrialPosition: trialPositionGroups(entries),
+    excludedComprehensionTrials: asArray(original.comprehensionResponses)
+      .filter((trial) => skippedTrial(trial, "freeRecall"))
+      .map((trial) => ({ trialIndex: asNumber(trial.trialIndex), artworkNumber: asNumber(trial.rowIndex), reason: "Explicitly skipped" })),
+    excludedPreferenceTrialCount: asArray(original.preferenceResponses).length - asArray(record.preferenceResponses).length,
+    researcherInterviewNotes: asString(asObject(original.researcherAnalysis).interviewNotes),
+    researcherPreliminaryAnalysis: asString(asObject(original.researcherAnalysis).preliminaryAnalysis),
     trialMetrics: trials.map(trialMetricSummary),
     preference: summarizePreferences([record]),
     preferenceExplanations: asArray(record.preferenceResponses).map((response) => ({
@@ -504,6 +594,9 @@ function participantAnalysis(record: StudyRecord): ParticipantAnalysis {
       explanation: asString(response.explanation)
     })),
     freeRecallResponses: trials.map((trial) => ({
+      trialIndex: asNumber(trial.trialIndex),
+      artworkNumber: asNumber(trial.rowIndex),
+      description: asString(trial.descriptionText),
       imageId: asString(trial.imageId),
       condition: asString(trial.condition),
       response: asString(trial.freeRecall)
@@ -516,8 +609,9 @@ function participantAnalysis(record: StudyRecord): ParticipantAnalysis {
   };
 }
 
-export function analyzeStudyRecords(records: StudyRecord[]): StudyAnalysis {
-  const included = records.filter((record) => record.testMode !== true);
+export function analyzeStudyRecords(records: StudyRecord[], scope: AnalysisScope = DEFAULT_ANALYSIS_SCOPE): StudyAnalysis {
+  const selected = records.filter((record) => record.testMode !== true);
+  const included = selected.map((record) => scopedRecord(record, scope));
   const entries = included.flatMap((record) => {
     const participantId = participantIdFor(record);
     return asArray(record.comprehensionResponses).map((trial) => ({
@@ -529,6 +623,10 @@ export function analyzeStudyRecords(records: StudyRecord[]): StudyAnalysis {
   return {
     generatedAt: new Date().toISOString(),
     planVersion: "current-schema-v15-balanced-three-condition-within-session-2026-12",
+    scope,
+    excludedComprehensionTrialCount: selected.reduce((sum, record) => sum + asArray(record.comprehensionResponses).filter((trial) => skippedTrial(trial, "freeRecall")).length, 0),
+    excludedPreferenceTrialCount: selected.reduce((sum, record, index) => sum + asArray(record.preferenceResponses).length - asArray(included[index].preferenceResponses).length, 0),
+    byTrialPosition: trialPositionGroups(entries),
     includedRecordCount: included.length,
     excludedTestRecordCount: records.length - included.length,
     participantCount: new Set(included.map(participantIdFor)).size,
@@ -560,10 +658,12 @@ export function analyzeStudyRecords(records: StudyRecord[]): StudyAnalysis {
     byFrameOfReference: groupSpatialAnswers(entries, "frameOfReference"),
     byObjectFocus: groupSpatialAnswers(entries, "objectFocus"),
     preference: summarizePreferences(included),
-    participants: included.map(participantAnalysis),
+    participants: selected.map((record) => participantAnalysis(record, scope)),
     analysisNotes: [
       "Test-mode records are excluded from aggregate results.",
-      "Not sure responses are counted as uncertainty and excluded from eligible spatial-accuracy denominators when the stored eligible count is unavailable.",
+      "Explicit skip markers exclude the entire trial from derived results; the original records remain available via the raw JSON export.",
+      scope.includeSpatialQuestions ? "Not sure responses are reported separately and excluded from eligible spatial-accuracy denominators." : "Spatial-question scores are outside the selected analysis scope.",
+      scope.includePreferences ? "Explicitly skipped preference trials are excluded." : "Preference trials are outside the selected analysis scope.",
       "Free recall and interview responses are displayed for manual qualitative coding; the app does not invent automated semantic-gist or recall scores.",
       "Schema v15 uses the December final artwork sets and balanced A/B/C group rotations. Analyze earlier sessions separately.",
       "Description-metric summaries use stored spatial-expression counts, Kendall's tau, and complexity scores; missing values are backfilled only when a saved image identifier matches the current stimuli file.",
