@@ -39,6 +39,13 @@
 - Verify the Firestore receipt or the local backup before clearing the session.
 - Clear session before the next participant.
 
+## Test mode QA
+
+- Enter `test` using the usual study setup.
+- Confirm the test mode banner, then skip audio setup, practice, all 21 comprehension trials, all 3 preference trials and the final questions.
+- Confirm the completion page shows Test mode and any exported record is marked `testMode: true`.
+- Begin a separate numbered participant session for actual data collection.
+
 ## Accessibility QA before deployment
 
 - Keyboard-only navigation.

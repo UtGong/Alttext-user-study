@@ -158,6 +158,10 @@ During real trials:
 - Preference responses rank the three descriptions, with No preference available for the primary choice.
 - The preference explanation is required and stored with playback events and replay counts.
 
+## Test mode
+
+Enter `test` in the Participant ID field (case-insensitive). Select a sequence group if desired and continue through audio setup and practice. Each comprehension and preference trial has a **Skip trial / continue** button at the top. The final interview can also be skipped. All fields and audio playback are optional in test mode. Test sessions are marked `testMode: true`, use unique session IDs, and are excluded from study analysis. Regular numbered participant sessions retain their assigned schedules and required responses.
+
 ## Data storage
 
 The full study state is autosaved in the browser and submitted to Firestore when the researcher clicks Save result on the completion page. The current collection and browser storage key are unchanged.

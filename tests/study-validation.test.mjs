@@ -359,7 +359,7 @@ test("test mode can generate mock records and jump to the save page", async () =
   const app = await readFile(new URL("../components/study/StudyApp.tsx", import.meta.url), "utf8");
   const mock = await readFile(new URL("../lib/mockStudyData.ts", import.meta.url), "utf8");
   assert.match(app, /Generate mock data and go to save page/);
-  assert.match(app, /updateState\(createMockStudyData\(state\)\)/);
+  assert.match(app, /createMockStudyData\(prepared\)/);
   assert.match(mock, /phase: "complete", testMode: true/);
   assert.match(mock, /activeComprehensionStimuli\.map/);
   assert.match(mock, /preferencePlan\.map/);

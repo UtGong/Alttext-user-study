@@ -13,6 +13,7 @@ import {
   AUDIO_SPEED_OPTIONS,
   assignedGroup,
   participantCode,
+  resolveParticipantSetup,
   STUDY_CONDITIONS,
   CONSENT_VERSION,
   STORAGE_KEY,
@@ -206,7 +207,7 @@ export function StudyApp() {
                     },
                     participant: {
                       ...participant,
-                      participantId: `TEST_${Date.now()}`
+                      participantId: "test"
                     },
                     comprehensionIndex: 0,
                     comprehensionOrder: [],
@@ -409,7 +410,19 @@ function Setup({
   const currentParticipant = state.participant;
   const code = participantCode(currentParticipant.participantId);
   const group = assignedGroup(currentParticipant.participantId);
-  const valid = Boolean(code || (state.testMode && currentParticipant.participantId.trim()));
+  const setup = resolveParticipantSetup(currentParticipant.participantId, state.testMode, currentParticipant.sequenceGroup);
+  const testMode = setup?.testMode ?? state.testMode;
+  const valid = Boolean(setup);
+  const preparedState = (): StudyState => ({
+    ...state,
+    testMode: setup!.testMode,
+    consent: setup!.testMode ? { ...state.consent, version: `${CONSENT_VERSION}-external-test` } : state.consent,
+    participant: {
+      ...currentParticipant,
+      participantId: setup!.participantId,
+      sequenceGroup: setup!.sequenceGroup
+    }
+  });
   const change = (patch: Partial<ParticipantProfile>) => {
     updateState({
       participant: {
@@ -424,34 +437,28 @@ function Setup({
       className="panel"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!valid) return;
-        updateState({
-          phase: "audio-settings",
-          participant: {
-            ...currentParticipant,
-            participantId: code ?? currentParticipant.participantId.trim(),
-            sequenceGroup: group ?? currentParticipant.sequenceGroup
-          }
-        });
+        if (!setup) return;
+        updateState({ ...preparedState(), phase: "audio-settings" });
       }}
     >
       <h2>Study Setup</h2>
 
       <div className="field-label">
-        <label htmlFor="participant-id">{state.testMode ? "Participant number or test ID" : "Participant number (1–10)"}</label>
+        <label htmlFor="participant-id">Participant ID (1–10 or test)</label>
         <SpeechAnswerInput
           id="participant-id"
           rows={1}
-          inputMode={state.testMode ? "text" : "numeric"}
+          inputMode="text"
           required
           value={currentParticipant.participantId}
           onChange={(participantId) => change({ participantId, sequenceGroup: assignedGroup(participantId) ?? currentParticipant.sequenceGroup })}
         />
       </div>
 
+      {testMode && <p className="warning" role="status">Test mode selected. All questions and audio playback can be skipped.</p>}
       {group ? (
         <p role="status">{code} · Assigned sequence group {group}</p>
-      ) : state.testMode ? (
+      ) : testMode ? (
       <RadioGroup
         legend="Researcher sequence group"
         name="sequenceGroup"
@@ -468,18 +475,21 @@ function Setup({
         voiceURI={state.selectedVoiceURI}
       />
       ) : currentParticipant.participantId.trim() ? (
-        <p role="alert">Enter a number from 1 to 10, for example 5 or P05.</p>
+        <p role="alert">Enter a number from 1 to 10, for example 5 or P05, or enter test.</p>
       ) : null}
 
       <AccessibleButton type="submit" disabled={!valid}>
         Continue to audio setup
       </AccessibleButton>
 
-      {state.testMode && (
+      {testMode && setup && (
         <AccessibleButton
           type="button"
           variant="secondary"
-          onClick={() => updateState(createMockStudyData(state))}
+          onClick={() => {
+            const prepared = preparedState();
+            updateState({ ...prepared, ...createMockStudyData(prepared) });
+          }}
         >
           Generate mock data and go to save page
         </AccessibleButton>
@@ -524,7 +534,7 @@ function Audio({
         voiceURI={state.selectedVoiceURI}
       />
       <AccessibleButton onClick={() => updateState({ phase: "practice" })}>
-        Continue to practice
+        {state.testMode ? "Skip audio setup / continue to practice" : "Continue to practice"}
       </AccessibleButton>
     </section>
   );
@@ -579,7 +589,7 @@ function Practice({
             });
           }}
         >
-          Start real study
+          {state.testMode ? "Skip practice / start test trials" : "Start real study"}
         </AccessibleButton>
         <AccessibleButton
           variant="secondary"
@@ -630,6 +640,11 @@ function Interview({
       }}
     >
       <h2>Final Questions</h2>
+      {state.testMode && (
+        <AccessibleButton type="submit" variant="secondary">
+          Skip remaining questions / continue to save page
+        </AccessibleButton>
+      )}
       <ol className="question-list">
         {questions.map((question) => (
           <li key={question.id}>

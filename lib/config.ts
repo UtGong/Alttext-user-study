@@ -36,3 +36,23 @@ export function assignedGroup(input: string): SequenceGroup | undefined {
   const code = participantCode(input);
   return code ? participantSchedules[code].group as SequenceGroup : undefined;
 }
+
+
+/** The reserved test ID works from normal setup, as well as explicit test mode. */
+export function resolveParticipantSetup(
+  input: string,
+  explicitTestMode: boolean,
+  sequenceGroup: SequenceGroup
+): { participantId: string; sequenceGroup: SequenceGroup; testMode: boolean } | undefined {
+  const trimmed = input.trim();
+  const reservedTest = trimmed.toLowerCase() === "test";
+  const code = participantCode(trimmed);
+  const testMode = explicitTestMode || reservedTest;
+  if (!code && (!testMode || !trimmed)) return undefined;
+
+  return {
+    participantId: reservedTest ? "test" : code ?? trimmed,
+    sequenceGroup: assignedGroup(trimmed) ?? sequenceGroup,
+    testMode
+  };
+}

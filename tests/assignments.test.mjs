@@ -98,3 +98,27 @@ test("trial order and preference positions are balanced over all ten schedules",
     for (let j=0; j<3; j++) balanced(orders.map(order => order[j].condition));
   }
 });
+
+
+const { resolveParticipantSetup } = loadStudyModule("@/lib/config");
+
+test("the reserved test ID enables testing from ordinary study setup", () => {
+  for (const id of ["test", "TEST", " TeSt "]) {
+    assert.deepEqual(resolveParticipantSetup(id, false, "B"), {
+      participantId: "test", sequenceGroup: "B", testMode: true
+    });
+  }
+  for (let i = 1; i <= 10; i++) {
+    assert.deepEqual(resolveParticipantSetup(String(i), false, "A"), {
+      participantId: "P" + String(i).padStart(2, "0"),
+      sequenceGroup: "AAAABBBCCC"[i-1],
+      testMode: false
+    });
+  }
+  for (const id of ["", "testing", "P11", "TEST_1"]) {
+    assert.equal(resolveParticipantSetup(id, false, "A"), undefined);
+  }
+  assert.deepEqual(resolveParticipantSetup("custom-qa", true, "C"), {
+    participantId: "custom-qa", sequenceGroup: "C", testMode: true
+  });
+});

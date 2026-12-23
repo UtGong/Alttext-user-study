@@ -94,10 +94,15 @@ export function ComprehensionFlow({ state, updateState }: Props) {
   }
 
   const required = !state.testMode;
-  return <form className="panel" onSubmit={submit}>
+  return <form className="panel" onSubmit={submit} noValidate={state.testMode}>
     <ProgressIndicator label="Comprehension trial" current={state.comprehensionIndex + 1} total={activeStimuli.length} />
     <h2>Comprehension Trial {state.comprehensionIndex + 1}</h2>
-    {state.testMode && <p className="warning">TEST MODE: required responses and audio playback can be skipped.</p>}
+    {state.testMode && (
+      <div className="button-row">
+        <p className="warning">TEST MODE: required responses and audio playback can be skipped.</p>
+        <AccessibleButton type="submit" variant="secondary">Skip trial / continue</AccessibleButton>
+      </div>
+    )}
 
     <AudioDescriptionPlayer description={descriptionText} speed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} mode="trial" label="description" maxReplays={1}
       onPlayed={() => { setPlayed(true); setAudioStartedAt(new Date().toISOString()); }} onPlaybackEvent={(event) => { setAudioCompleted(false); setPlayEvents((current) => [...current, { ...event, eventSequence: current.length + 1 }]); }} onEnded={() => { setAudioCompleted(true); setAudioEndedAt(new Date().toISOString()); }} />

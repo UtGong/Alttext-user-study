@@ -121,7 +121,7 @@ export function PreferenceFlow({ state, updateState }: Props) {
   }
 
   return (
-    <form className="panel" onSubmit={submit}>
+    <form className="panel" onSubmit={submit} noValidate={state.testMode}>
       <ProgressIndicator
         label="Preference trial"
         current={state.preferenceIndex + 1}
@@ -138,7 +138,10 @@ export function PreferenceFlow({ state, updateState }: Props) {
       </p>
 
       {state.testMode && (
-        <p className="warning">TEST MODE: responses can be skipped.</p>
+        <div className="button-row">
+          <p className="warning">TEST MODE: responses and audio playback can be skipped.</p>
+          <AccessibleButton type="submit" variant="secondary">Skip trial / continue</AccessibleButton>
+        </div>
       )}
 
       {randomizedOrder.map((item) => (
