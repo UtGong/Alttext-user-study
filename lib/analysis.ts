@@ -1,5 +1,5 @@
 import { stimuli } from "@/lib/stimuli";
-import { STUDY_CONDITIONS } from "@/lib/config";
+import { participantCode, STUDY_CONDITIONS, STUDY_SCHEMA_VERSION } from "@/lib/config";
 import { Condition } from "@/types/study";
 
 export type StudyRecord = Record<string, unknown> & {
@@ -247,6 +247,19 @@ function participantIdFor(record: StudyRecord) {
     asString(asObject(record.participant).participantId) ||
     asString(record.id, "Unknown participant")
   );
+}
+
+/** The results API returns newest submissions first. Keep older main-study
+ * submissions selectable, but count one (the newest) per participant by default. */
+export function currentStudySessions(records: StudyRecord[]) {
+  const seen = new Set<string>();
+  return records.flatMap((record, index) => {
+    const code = participantCode(participantIdFor(record));
+    if (record.testMode === true || record.schemaVersion !== STUDY_SCHEMA_VERSION || !code) return [];
+    const isLatest = !seen.has(code);
+    seen.add(code);
+    return [{ record, index, participantId: code, isLatest }];
+  }).sort((a, b) => a.participantId.localeCompare(b.participantId) || a.index - b.index);
 }
 
 function responseTimeSeconds(trial: Trial) {

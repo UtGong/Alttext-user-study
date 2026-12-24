@@ -19,7 +19,7 @@ function loadStudyModule(id) {
   modules.set(id, module.exports);
   return module.exports;
 }
-const { analyzeStudyRecords } = loadStudyModule("@/lib/analysis");
+const { analyzeStudyRecords, currentStudySessions } = loadStudyModule("@/lib/analysis");
 
 function trial(index, condition, freeRecall="Some remembered objects.") {
   return {
@@ -81,4 +81,18 @@ test("optional administered assessments still exclude skips; record-level exclus
   assert.equal(excluded.preferenceTrialCount,0);
   assert.equal(excluded.overall.trialCount,3);
   assert.match(excluded.participants[0].dataQualityFlags.join(" "),/not administered/);
+});
+
+test("current study selector excludes pilots and tests; keeps the latest session per participant", () => {
+  const records = [
+    { id:"new-p1", participantId:"P01", schemaVersion:15 },
+    { id:"test", participantId:"P02", schemaVersion:15, testMode:true },
+    { id:"prior-study", participantId:"P02", schemaVersion:14 },
+    { id:"new-p2", participantId:"2", schemaVersion:15 },
+    { id:"old-p1", participantId:"P01", schemaVersion:15 },
+    { id:"pilot", participantId:"pilot", schemaVersion:15 }
+  ];
+  const sessions = currentStudySessions(records);
+  assert.deepEqual(sessions.map((session) => session.record.id), ["new-p1", "old-p1", "new-p2"]);
+  assert.deepEqual(sessions.filter((session) => session.isLatest).map((session) => session.record.id), ["new-p1", "new-p2"]);
 });

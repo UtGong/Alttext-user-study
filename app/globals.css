@@ -672,3 +672,31 @@ code {
 .audio-player-embedded {
   margin: 0;
 }
+
+/* Researcher-only dashboard: one summary, readable trial detail, compact controls. */
+.simple-analysis-page { max-width: 1180px; }
+.simple-analysis-page .card h2 { font-size: 1.35rem; }
+.simple-analysis-page .site-header { margin-bottom: 1rem; }
+.simple-analysis-page .analysis-filter-row { display: flex; align-items: flex-end; gap: 1rem; flex-wrap: wrap; justify-content: space-between; }
+.simple-analysis-page .analysis-select-label { display: grid; gap: 0.25rem; font-size: 0.85rem; font-weight: 700; }
+.simple-analysis-page .analysis-select-label select { max-width: min(100%, 38rem); padding: 0.55rem; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; color: var(--text); }
+.simple-analysis-page .analysis-counts { font-size: 1.05rem; margin: 0.9rem 0 0.15rem; }
+.simple-analysis-page .help-text { color: var(--muted); font-size: 0.85rem; margin: 0.6rem 0; }
+.simple-analysis-page .analysis-table tbody th { background: #f8f9fc; font-weight: 600; }
+.simple-analysis-page .analysis-table th, .simple-analysis-page .analysis-table td { padding: 0.5rem 0.6rem; }
+.simple-analysis-page .analysis-disclosure > summary { cursor: pointer; font-weight: 700; }
+.simple-analysis-page .participant-analysis { margin: 0.7rem 0; padding: 0.85rem; }
+.simple-analysis-page .qualitative-response { background: #f8f9fc; }
+.simple-analysis-page .qualitative-response h3, .simple-analysis-page .qualitative-response p { margin-top: 0; }
+.simple-analysis-page .trial-responses { margin-top: 1.2rem; }
+.simple-analysis-page .trial-results-table { min-width: 1050px; font-size: 0.78rem; }
+.simple-analysis-page .analysis-text-button { color: var(--focus); font-weight: 700; text-decoration: underline; border: 0; background: transparent; padding: 0.2rem; cursor: pointer; }
+.simple-analysis-page .analysis-recall-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; padding: 0.6rem; max-width: 950px; }
+.simple-analysis-page .analysis-recall-pair p { white-space: pre-wrap; margin: 0.4rem 0; }
+@media (max-width: 640px) {
+  .simple-analysis-page .analysis-select-label { width: 100%; }
+  .simple-analysis-page .analysis-recall-pair { grid-template-columns: 1fr; }
+}
+
+.simple-analysis-page .analysis-export-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.simple-analysis-page .analysis-export-actions .button { font-size: 0.86rem; }

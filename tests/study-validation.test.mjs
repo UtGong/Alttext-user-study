@@ -315,26 +315,19 @@ test("exports include randomized order and verbal and internal Likert values", a
   assert.match(source, /playbackEventsJson/);
 });
 
-test("analysis surfaces description metrics at aggregate and participant levels", async () => {
+test("researcher dashboard focuses on current comprehension and presented descriptions", async () => {
   const analysis = await readFile(new URL("../lib/analysis.ts", import.meta.url), "utf8");
   const dashboard = await readFile(new URL("../components/AnalysisDashboard.tsx", import.meta.url), "utf8");
-
-  assert.match(analysis, /baselineSpatialExpressionCount: NumericSummary/);
-  assert.match(analysis, /presentedSpatialExpressionCount: NumericSummary/);
-  assert.match(analysis, /spatialKendallTau: NumericSummary/);
-  assert.match(analysis, /presentedKendallTau: NumericSummary/);
-  assert.match(analysis, /trialMetrics: TrialMetricSummary\[\]/);
   assert.match(analysis, /current-schema-v15-balanced-three-condition-within-session/);
-  assert.match(dashboard, /Description metrics by condition/);
-  assert.match(dashboard, /Baseline spatial expressions/);
-  assert.match(dashboard, /Spatial-order Kendall’s τ/);
-  assert.match(dashboard, /Trial-level description metrics/);
+  assert.match(dashboard, /currentStudySessions\(records\)/);
+  assert.match(dashboard, /analyzeStudyRecords\(selectedRecords\)/);
+  assert.match(dashboard, /Results by ordering condition/);
   assert.match(dashboard, /Mean spatial expressions/);
-  assert.match(analysis, /bySpatialExpressionCount/);
-  assert.match(dashboard, /Relationship analysis/);
-  assert.match(dashboard, /Spatial expressions and accuracy/);
-  assert.match(dashboard, /Spatial expressions and experience ratings/);
-  assert.match(dashboard, /Spatial expressions and workload/);
+  assert.match(dashboard, /Mean words/);
+  assert.match(dashboard, /Fatigue across trials/);
+  assert.match(dashboard, /Free recall/);
+  assert.match(dashboard, /researcherInterviewNotes/);
+  assert.doesNotMatch(dashboard, /Baseline spatial expressions|Kendall|Complexity score|Preference results|Include spatial-question scores/);
 });
 
 test("expected speech interruptions do not display playback errors", async () => {
