@@ -393,3 +393,12 @@ test("subjective feedback preserves both grouped scales and the original respons
   assert.match(group, /mode === "researcher-led"/);
   assert.match(group, /<LikertScale/);
 });
+
+test("comprehension validation is shown only after a blocked save attempt", async () => {
+  const flow = await readFile(new URL("../components/study/ComprehensionFlow.tsx", import.meta.url), "utf8");
+  assert.match(flow, /onSubmit=\{submit\} noValidate>/);
+  assert.match(flow, /if \(!state.testMode && missingRequirements.length\) \{[\s\S]*setBlockedSaveAttempts[\s\S]*return;/);
+  assert.match(flow, /required && blockedSaveAttempts > 0 && missingRequirements.length > 0/);
+  assert.match(flow, /validationSummaryRef.current\?\.focus\(\)/);
+  assert.match(flow, /<AccessibleButton type="submit">Save and continue<\/AccessibleButton>/);
+});

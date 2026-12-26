@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { AccessibleButton } from "@/components/AccessibleButton";
 import { AudioDescriptionPlayer } from "@/components/AudioDescriptionPlayer";
 import { FeedbackRatingGroup, type FeedbackMode } from "@/components/FeedbackRatingGroup";
@@ -53,6 +53,12 @@ export function ComprehensionFlow({ state, updateState, feedbackMode, onFeedback
   const [startedAt] = useState(new Date().toISOString());
   const [audioStartedAt, setAudioStartedAt] = useState<string>();
   const [audioEndedAt, setAudioEndedAt] = useState<string>();
+  const [blockedSaveAttempts, setBlockedSaveAttempts] = useState(0);
+  const validationSummaryRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (blockedSaveAttempts > 0) validationSummaryRef.current?.focus();
+  }, [blockedSaveAttempts]);
 
   const missingRequirements = [
     ...(!played || !audioCompleted ? ["Complete the audio description or ask the researcher to confirm listening."] : []),
@@ -64,7 +70,10 @@ export function ComprehensionFlow({ state, updateState, feedbackMode, onFeedback
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!state.testMode && missingRequirements.length) return;
+    if (!state.testMode && missingRequirements.length) {
+      setBlockedSaveAttempts(count => count + 1);
+      return;
+    }
     stopSpeech();
     const submittedAt = new Date().toISOString();
     const finalSteps = { singlePage: { startedAt, completedAt: submittedAt, responseTimeMs: Date.parse(submittedAt) - Date.parse(startedAt) } };
@@ -105,7 +114,7 @@ export function ComprehensionFlow({ state, updateState, feedbackMode, onFeedback
   }
 
   const required = !state.testMode;
-  return <form className="panel" onSubmit={submit} noValidate={state.testMode}>
+  return <form className="panel" onSubmit={submit} noValidate>
     <ProgressIndicator label="Comprehension trial" current={state.comprehensionIndex + 1} total={activeStimuli.length} />
     <h2>Comprehension Trial {state.comprehensionIndex + 1}</h2>
     {state.testMode && (
@@ -161,12 +170,19 @@ export function ComprehensionFlow({ state, updateState, feedbackMode, onFeedback
       </section>
 
       <StimulusImageToggle imageFilename={stimulus.imageFilename} imageUrl={stimulus.imageUrl} />
-      {required && missingRequirements.length > 0 && (
-        <div className="help-text" role="status" aria-live="polite">
-          <p>Before you can save and continue, complete:</p>
-          <ul>{missingRequirements.map((item, index) => <li key={index}>{item}</li>)}</ul>
+      {required && blockedSaveAttempts > 0 && missingRequirements.length > 0 && (
+        <div
+          className="help-text"
+          ref={validationSummaryRef}
+          tabIndex={-1}
+          role="region"
+          aria-labelledby="missing-responses-heading"
+          aria-describedby="missing-responses-list"
+        >
+          <p id="missing-responses-heading" className="warning">Please complete the following before continuing:</p>
+          <ul id="missing-responses-list">{missingRequirements.map((item, index) => <li key={index}>{item}</li>)}</ul>
         </div>
       )}
-      <AccessibleButton type="submit" disabled={required && missingRequirements.length > 0}>Save and continue</AccessibleButton>
+      <AccessibleButton type="submit">Save and continue</AccessibleButton>
   </form>;
 }
