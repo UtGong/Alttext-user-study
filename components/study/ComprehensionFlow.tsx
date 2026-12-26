@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import { AccessibleButton } from "@/components/AccessibleButton";
 import { AudioDescriptionPlayer } from "@/components/AudioDescriptionPlayer";
-import { LikertScale } from "@/components/LikertScale";
+import { FeedbackRatingGroup, type FeedbackMode } from "@/components/FeedbackRatingGroup";
 import { ProgressIndicator } from "@/components/ProgressIndicator";
 import { QuestionAudioButton } from "@/components/QuestionAudioButton";
 import { RadioGroup } from "@/components/RadioGroup";
@@ -14,7 +14,7 @@ import { stopSpeech } from "@/lib/audio";
 import { createStimulusTrialId, getComprehensionStimuli, getComprehensionStimulus, getConditionForStimulus, getDescriptionForStimulus, preferenceStimuli } from "@/lib/stimuli";
 import { LikertResponse, OrderedAudioPlayEvent, SpatialAnswer, StudyState } from "@/types/study";
 
-type Props = { state: StudyState; updateState: (patch: Partial<StudyState>) => void };
+type Props = { state: StudyState; updateState: (patch: Partial<StudyState>) => void; feedbackMode: FeedbackMode; onFeedbackModeChange: (mode: FeedbackMode) => void };
 
 const agreementLabels = ["Not at all", "Slightly", "Moderately", "Very", "Extremely well"];
 const workloadLabels = ["Very low", "Low", "Moderate", "High", "Very high"];
@@ -30,7 +30,7 @@ const workloadQuestions = {
 };
 const likert = (value: number | null, labels: string[]): LikertResponse | null => value === null ? null : ({ value, label: labels[value - 1] });
 
-export function ComprehensionFlow({ state, updateState }: Props) {
+export function ComprehensionFlow({ state, updateState, feedbackMode, onFeedbackModeChange }: Props) {
   const studyMode = state.studyMode;
   const activeStimuli = getComprehensionStimuli();
   const stimulus = getComprehensionStimulus(state.comprehensionOrder, state.comprehensionIndex);
@@ -124,13 +124,41 @@ export function ComprehensionFlow({ state, updateState }: Props) {
 
       <section className="question-card"><h3>Spatial relations</h3>{questions.map((q, i) => <RadioGroup key={q.id} legend={`${i + 1}. ${q.question}`} name={q.id} value={spatialAnswers[q.id] ?? ""} onChange={(value) => setSpatialAnswers((v) => ({ ...v, [q.id]: value }))} options={[...q.options, ...(q.options.includes("Not sure") ? [] : ["Not sure"])].map((x) => ({ value: x, label: x }))} required={required} audioSpeed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} />)}</section>
 
-      <section className="question-card"><h3>Experience</h3>
-      <LikertScale legend={ratingQuestions.overallSceneClarity} name="overallSceneClarity" value={ratings.overallSceneClarity} onChange={(value) => setRatings((v) => ({ ...v, overallSceneClarity: value }))} required={required} labels={agreementLabels} audioSpeed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} />
-      <LikertScale legend={ratingQuestions.spatialRelationsConfidence} name="spatialRelationsConfidence" value={ratings.spatialRelationsConfidence} onChange={(value) => setRatings((v) => ({ ...v, spatialRelationsConfidence: value }))} required={required} labels={agreementLabels} audioSpeed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} />
-      <LikertScale legend={ratingQuestions.contentComprehension} name="contentComprehension" value={ratings.contentComprehension} onChange={(value) => setRatings((v) => ({ ...v, contentComprehension: value }))} required={required} labels={agreementLabels} audioSpeed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} />
+      <section className="question-card subjective-feedback" aria-labelledby="feedback-title">
+        <h3 id="feedback-title">Subjective feedback</h3>
+        <fieldset className="feedback-mode">
+          <legend className="sr-only">Feedback navigation mode</legend>
+          <label><input type="radio" name="feedbackMode" value="researcher-led" checked={feedbackMode === "researcher-led"} onChange={() => onFeedbackModeChange("researcher-led")} /> Researcher-led</label>
+          <label><input type="radio" name="feedbackMode" value="self-guided" checked={feedbackMode === "self-guided"} onChange={() => onFeedbackModeChange("self-guided")} /> Self-guided</label>
+        </fieldset>
+        <p className="feedback-instructions">{feedbackMode === "researcher-led"
+          ? "Read the scale once per section, then ask each question and select the participant’s response."
+          : "Listen to the response scale when needed, then answer each question with a number from 1 to 5."}</p>
+        <FeedbackRatingGroup
+          title="Experience"
+          items={(Object.keys(ratingQuestions) as (keyof typeof ratingQuestions)[]).map(name => ({
+            name, question: ratingQuestions[name], value: ratings[name],
+            onChange: score => setRatings(current => ({ ...current, [name]: score }))
+          }))}
+          labels={agreementLabels}
+          mode={feedbackMode}
+          required={required}
+          audioSpeed={state.selectedAudioSpeed}
+          voiceURI={state.selectedVoiceURI}
+        />
+        <FeedbackRatingGroup
+          title="Workload"
+          items={(Object.keys(workloadQuestions) as (keyof typeof workloadQuestions)[]).map(name => ({
+            name, question: workloadQuestions[name], value: workload[name],
+            onChange: score => setWorkload(current => ({ ...current, [name]: score }))
+          }))}
+          labels={workloadLabels}
+          mode={feedbackMode}
+          required={required}
+          audioSpeed={state.selectedAudioSpeed}
+          voiceURI={state.selectedVoiceURI}
+        />
       </section>
-
-      <section className="question-card"><h3>Workload</h3>{(Object.entries(workloadQuestions) as [keyof typeof workloadQuestions, string][]).map(([name, legend]) => <LikertScale key={name} legend={legend} name={name} value={workload[name]} onChange={(value) => setWorkload((v) => ({ ...v, [name]: value }))} labels={workloadLabels} required={required} audioSpeed={state.selectedAudioSpeed} voiceURI={state.selectedVoiceURI} />)}</section>
 
       <StimulusImageToggle imageFilename={stimulus.imageFilename} imageUrl={stimulus.imageUrl} />
       {required && missingRequirements.length > 0 && (

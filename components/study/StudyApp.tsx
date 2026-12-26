@@ -8,6 +8,7 @@ import { RadioGroup } from "@/components/RadioGroup";
 import { SpeechAnswerInput } from "@/components/SpeechAnswerInput";
 import { ResultsFetcher } from "@/components/ResultsFetcher";
 import { ComprehensionFlow } from "@/components/study/ComprehensionFlow";
+import type { FeedbackMode } from "@/components/FeedbackRatingGroup";
 import { PreferenceFlow } from "@/components/study/PreferenceFlow";
 import {
   AUDIO_SPEED_OPTIONS,
@@ -87,6 +88,7 @@ export function StudyApp() {
   const [state, setState] = useState<StudyState>(initial);
   const [hydrated, setHydrated] = useState(false);
   const [storageWarning, setStorageWarning] = useState(false);
+  const [feedbackMode, setFeedbackMode] = useState<FeedbackMode>("researcher-led");
 
   const updateState = (patch: Partial<StudyState>) => {
     setState((current) => ({ ...current, ...patch }));
@@ -135,6 +137,7 @@ export function StudyApp() {
   }, [state.phase, state.comprehensionIndex, state.preferenceIndex]);
 
   const reset = () => {
+    setFeedbackMode("researcher-led");
     try { localStorage.removeItem(STORAGE_KEY); } catch { setStorageWarning(true); }
     setState({
       ...initial,
@@ -242,6 +245,8 @@ export function StudyApp() {
           key={state.comprehensionIndex}
           state={state}
           updateState={updateState}
+          feedbackMode={feedbackMode}
+          onFeedbackModeChange={setFeedbackMode}
         />
       )}
       {state.phase === "preference" && (

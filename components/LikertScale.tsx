@@ -32,14 +32,10 @@ export function LikertScale({
   audioSpeed = 1,
   voiceURI
 }: LikertScaleProps) {
-  const spokenText = `${legend} Answer choices: ${labels
-    .map((label, index) => `${index + 1}, ${label}`)
-    .join(". ")}.`;
-
   return (
     <fieldset className="fieldset">
       <legend>{legend}</legend>
-      <QuestionAudioButton text={spokenText} speed={audioSpeed} voiceURI={voiceURI} />
+      <QuestionAudioButton text={legend} speed={audioSpeed} voiceURI={voiceURI} />
       <SpeechChoiceInput
         id={`${name}-choice`}
         options={labels.map((label, index) => ({

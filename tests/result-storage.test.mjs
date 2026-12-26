@@ -153,3 +153,34 @@ test("invalid or unfinished sessions are rejected; distinct sessions retain sepa
   const [, b] = await save(completedState(10, "separate-session-b"));
   assert.notEqual(a.documentId, b.documentId);
 });
+
+test("all five original subjective ratings retain their numeric scores and labels through result storage", async () => {
+  const state = completedState(4, "subjective-feedback-regression");
+  const experience = ["Not at all", "Slightly", "Moderately", "Very", "Extremely well"];
+  const workload = ["Very low", "Low", "Moderate", "High", "Very high"];
+  const response = (value, labels) => ({ value, label: labels[value - 1] });
+  state.comprehensionResponses.forEach((trial, index) => {
+    const score = offset => (index + offset) % 5 + 1;
+    trial.ratings = {
+      overallSceneClarity: response(score(0), experience),
+      spatialRelationsConfidence: response(score(1), experience),
+      contentComprehension: response(score(2), experience)
+    };
+    trial.workload = {
+      mentalDemand: response(score(3), workload),
+      frustration: response(score(4), workload)
+    };
+  });
+  const [status, receipt] = await save(state);
+  assert.equal(status, 200);
+  const saved = records.get(receipt.documentId);
+  assert.equal(saved.responseSummary.comprehensionCount, 21);
+  assert.equal(saved.responseSummary.preferenceCount, 3);
+  assert.equal(saved.responseSummary.hasPerImageWorkload, true);
+  assert.deepEqual(saved.comprehensionResponses, state.comprehensionResponses);
+  assert.deepEqual(saved.preferenceResponses, state.preferenceResponses);
+  assert.deepEqual(saved.interviewResponses, state.interviewResponses);
+  assert.equal(saved.comprehensionResponses.flatMap(trial => [
+    ...Object.values(trial.ratings), ...Object.values(trial.workload)
+  ]).length, 105);
+});

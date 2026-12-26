@@ -92,7 +92,10 @@ test("participant questions provide speech playback controls", async () => {
   assert.match(button, /Play question/);
   assert.match(radio, /Answer choices:/);
   assert.match(radio, /QuestionAudioButton/);
-  assert.match(likert, /Answer choices:/);
+  assert.match(likert, /text=\{legend\}/);
+  assert.doesNotMatch(likert, /Answer choices:/);
+  const grouped = await readFile(new URL("../components/FeedbackRatingGroup.tsx", import.meta.url), "utf8");
+  assert.match(grouped, /QuestionAudioButton text=\{scaleText\}/);
   assert.match(likert, /QuestionAudioButton/);
   assert.match(comprehensionFlow, /recallPrompt[\s\S]*QuestionAudioButton/);
   assert.match(preferenceFlow, /What made the spatial arrangement clearer[\s\S]*QuestionAudioButton/);
@@ -373,4 +376,20 @@ test("study requires recorded consent before participant setup and saving", asyn
   assert.match(app, /You may stop immediately if you feel uncomfortable/);
   assert.match(app, /phase: "setup",[\s\S]*accepted: true/);
   assert.match(route, /A valid consent record is required before saving study data/);
+});
+
+
+test("subjective feedback preserves both grouped scales and the original response keys", async () => {
+  const flow = await readFile(new URL("../components/study/ComprehensionFlow.tsx", import.meta.url), "utf8");
+  const group = await readFile(new URL("../components/FeedbackRatingGroup.tsx", import.meta.url), "utf8");
+  assert.match(flow, /"Very low", "Low", "Moderate", "High", "Very high"/);
+  for (const key of ["overallSceneClarity", "spatialRelationsConfidence", "contentComprehension", "mentalDemand", "frustration"]) {
+    assert.match(flow, new RegExp(key));
+  }
+  assert.match(group, /name=\{item.name\}/);
+  assert.match(group, /checked=\{item.value === score\}/);
+  assert.match(group, /required=\{required\}/);
+  assert.match(group, /aria-label=\{.+item.question/);
+  assert.match(group, /mode === "researcher-led"/);
+  assert.match(group, /<LikertScale/);
 });
