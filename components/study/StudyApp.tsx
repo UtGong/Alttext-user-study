@@ -22,6 +22,7 @@ import {
 import { createPreferencePlan, createRandomizedComprehensionOrder, mainComprehensionStimuli, preferenceStimuli } from "@/lib/stimuli";
 import { saveResultToFirebase } from "@/lib/saveResult";
 import { exportJson } from "@/lib/export";
+import { getAvailableVoices, isSpeechSupported, stopSpeech, type SpeechVoiceOption } from "@/lib/audio";
 import { createMockStudyData } from "@/lib/mockStudyData";
 import { ParticipantProfile, SequenceGroup, StudyState } from "@/types/study";
 
@@ -505,17 +506,61 @@ function Audio({
   state: StudyState;
   updateState: (patch: Partial<StudyState>) => void;
 }) {
+  const [voices, setVoices] = useState<SpeechVoiceOption[]>([]);
+
+  useEffect(() => {
+    if (!isSpeechSupported()) return;
+    const refresh = () => setVoices(getAvailableVoices());
+    refresh();
+    window.speechSynthesis.addEventListener?.("voiceschanged", refresh);
+    // Some engines initialize their voice list after the first call.
+    const retry = window.setTimeout(refresh, 750);
+    return () => {
+      window.clearTimeout(retry);
+      window.speechSynthesis.removeEventListener?.("voiceschanged", refresh);
+    };
+  }, []);
+
+  const selectedVoice = voices.find(voice => voice.voiceURI === state.selectedVoiceURI) ?? voices[0];
+  const voiceURI = selectedVoice?.voiceURI ?? "";
+
   return (
     <section className="panel">
       <h2>Audio Setup</h2>
       <p>
-        Play the sample, then choose a comfortable speed. The selected speed stays fixed during
-        the study.
+        Choose a voice and speed, then play the sample to check how it sounds.
+        Your selected voice and speed stay fixed throughout the study.
+      </p>
+      <label className="field-label" htmlFor="study-voice">
+        Speech voice
+        <select
+          id="study-voice"
+          value={voiceURI}
+          disabled={!voices.length}
+          aria-describedby="study-voice-hint"
+          onChange={event => {
+            stopSpeech();
+            updateState({ selectedVoiceURI: event.target.value });
+          }}
+        >
+          {!voices.length && <option value="">Browser default</option>}
+          {voices.map((voice, index) => (
+            <option key={voice.voiceURI} value={voice.voiceURI}>
+              {index === 0 ? "Recommended: " : ""}{voice.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p id="study-voice-hint" role="status">
+        {voices.length
+          ? "Available voices depend on your browser and device. Preview the recommended voice or choose another."
+          : "No English voices have loaded yet. The browser default will be used if none become available."}
       </p>
       <AudioDescriptionPlayer
+        key={`${voiceURI}:${state.selectedAudioSpeed}`}
         description={sample}
         speed={state.selectedAudioSpeed}
-        voiceURI=""
+        voiceURI={voiceURI}
         mode="sample"
         label="sample description"
       />
@@ -523,17 +568,21 @@ function Audio({
         legend="Preferred audio speed"
         name="audioSpeed"
         value={String(state.selectedAudioSpeed)}
-        onChange={(value) =>
-          updateState({ selectedAudioSpeed: Number(value) })
-        }
+        onChange={(value) => {
+          stopSpeech();
+          updateState({ selectedAudioSpeed: Number(value) });
+        }}
         options={AUDIO_SPEED_OPTIONS.map((value) => ({
           value: String(value),
           label: `${value} times speed`
         }))}
         audioSpeed={state.selectedAudioSpeed}
-        voiceURI={state.selectedVoiceURI}
+        voiceURI={voiceURI}
       />
-      <AccessibleButton onClick={() => updateState({ phase: "practice" })}>
+      <AccessibleButton onClick={() => {
+        stopSpeech();
+        updateState({ selectedVoiceURI: voiceURI, phase: "practice" });
+      }}>
         {state.testMode ? "Skip audio setup / continue to practice" : "Continue to practice"}
       </AccessibleButton>
     </section>

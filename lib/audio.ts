@@ -3,6 +3,7 @@ export type SpeechVoiceOption = {
   lang: string;
   voiceURI: string;
   label: string;
+  quality: "enhanced" | "network" | "standard";
 };
 
 export type SpeechCompletionSource = "browser" | "timer-fallback";
@@ -14,14 +15,33 @@ export function isSpeechSupported() {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
+// Voice names and availability are provided by the browser/operating system.
+// Prefer explicitly enhanced voices; network voices are a useful alternative,
+// but are not necessarily neural voices.
+function voiceQuality(voice: SpeechSynthesisVoice): SpeechVoiceOption["quality"] {
+  if (/\b(natural|neural|enhanced|premium)\b/i.test(voice.name)) return "enhanced";
+  if (voice.localService === false || /\bGoogle\b/i.test(voice.name)) return "network";
+  return "standard";
+}
+
 export function getAvailableVoices(): SpeechVoiceOption[] {
   if (!isSpeechSupported()) return [];
-  return window.speechSynthesis.getVoices().map((voice) => ({
-    name: voice.name,
-    lang: voice.lang,
-    voiceURI: voice.voiceURI,
-    label: `${voice.name} (${voice.lang})`
-  }));
+  const ranks = { enhanced: 0, network: 1, standard: 2 };
+  return window.speechSynthesis.getVoices()
+    .filter(voice => /^en(?:[-_]|$)/i.test(voice.lang))
+    .sort((a, b) =>
+      ranks[voiceQuality(a)] - ranks[voiceQuality(b)] ||
+      Number(/^en[-_]US$/i.test(b.lang)) - Number(/^en[-_]US$/i.test(a.lang)) ||
+      Number(b.default) - Number(a.default) ||
+      a.name.localeCompare(b.name)
+    )
+    .map(voice => ({
+      name: voice.name,
+      lang: voice.lang,
+      voiceURI: voice.voiceURI,
+      label: `${voice.name} (${voice.lang})`,
+      quality: voiceQuality(voice)
+    }));
 }
 
 function getSelectedVoice(voiceURI?: string): SpeechSynthesisVoice | null {

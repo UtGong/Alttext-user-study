@@ -72,3 +72,31 @@ test("voice input cancellation cannot mark a description complete", () => {
   h.current().onend();
   assert.deepEqual(events, ["interrupted"]);
 });
+
+test("English enhanced voices are recommended ahead of network and standard voices", () => {
+  const h = createAudioHarness();
+  const voice = (name, lang, localService = true, preferred = false) => ({
+    name, lang, localService, default: preferred, voiceURI: name
+  });
+  h.engine.getVoices = () => [
+    voice("System default", "en-US", true, true),
+    voice("Google US English", "en-US", false),
+    voice("Microsoft Natural UK", "en-GB", false),
+    voice("Samantha (Enhanced)", "en-US"),
+    voice("French Premium", "fr-FR")
+  ];
+  assert.deepEqual(h.getAvailableVoices().map(v => v.name), [
+    "Samantha (Enhanced)", "Microsoft Natural UK", "Google US English", "System default"
+  ]);
+  assert.equal(h.getAvailableVoices()[0].quality, "enhanced");
+  h.speakText({ text: "Sample", speed: 1, voiceURI: "Samantha (Enhanced)" });
+  assert.equal(h.current().voice.name, "Samantha (Enhanced)");
+  assert.equal(h.current().lang, "en-US");
+});
+
+test("missing voices preserve usable browser-default playback", () => {
+  const h = createAudioHarness();
+  assert.deepEqual(h.getAvailableVoices(), []);
+  h.speakText({ text: "Sample", speed: 1, voiceURI: "unavailable" });
+  assert.equal(h.current().lang, "en-US");
+});
